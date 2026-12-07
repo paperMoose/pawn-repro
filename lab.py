@@ -479,6 +479,12 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/lesson/numbers":
                 with open(os.path.join(ROOT, "lesson-numbers.html"), "rb") as f:
                     return self.send(200, f.read(), "text/html; charset=utf-8")
+            if u.path == "/lesson/gab-basics":
+                with open(os.path.join(ROOT, "lesson-gab-basics.html"), "rb") as f:
+                    return self.send(200, f.read(), "text/html; charset=utf-8")
+            if u.path == "/lesson/arch":
+                with open(os.path.join(ROOT, "lesson-arch.html"), "rb") as f:
+                    return self.send(200, f.read(), "text/html; charset=utf-8")
             if u.path == "/lesson-data/numbers.json":
                 with open(os.path.join(ROOT, "lab", "numbers-lesson.json"), "rb") as f:
                     return self.send(200, f.read(), "application/json")
