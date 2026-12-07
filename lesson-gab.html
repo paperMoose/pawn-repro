@@ -197,6 +197,13 @@ svg.chart text { font: 11.5px var(--sans); fill: var(--ink-2); }
       <button class="choice" data-a="alive">My bet: with AdamW the board reader stays alive</button>
       <button class="choice" data-a="dies">My bet: it dies anyway, Muon isn't the cause</button>
     </div>
+    <div class="reveal" id="muonReveal">
+      <table class="res"><tr><th>20M positions</th><th>Units alive</th><th>Puzzles</th><th>Recipe locked</th></tr>
+        <tr><td>Muon</td><td>14 of 256</td><td>67.98%</td><td>67.95%</td></tr>
+        <tr><td>AdamW</td><td>204 of 256</td><td>67.90%</td><td>67.00%</td></tr></table>
+      <p><b>Muon was the cause.</b> With AdamW the board reader stays alive, and the model leans on it: locking the recipe now costs 0.9 points.</p>
+      <p>But look at the puzzles column. Both models score the same. The Muon model lost its board reader and made up for it somewhere else. So a working board reader is used, but it doesn't make the model better. The fixed maps were doing the important work all along.</p>
+    </div>
   </section>
 
   <section class="chapter" data-ch="feynman">

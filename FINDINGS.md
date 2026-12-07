@@ -62,7 +62,7 @@ Reading it:
 
 So, in this reimplementation, the full-scale model ends up using GAB as a fixed set of learned geometry maps. The board-dependent part trains itself away.
 
-## 4. Experiment 2: does Muon kill it? (running)
+## 4. Experiment 2: does Muon kill it? Yes, and it doesn't matter
 
 **Hypothesis.** GAB's weights are 2D matrices inside `blocks.*`, so they get Muon updates along with the rest of the layer. Muon's step size doesn't shrink when the gradient is small. Once a unit's input drifts negative it gets almost no gradient back and can't recover.
 
@@ -85,7 +85,31 @@ Board-reader health per layer (`check_gab.py`). Each cell shows units ever on (o
 
 ### 20M results
 
-Pending: `gabopt_20m_muon_s0` and `gabopt_20m_adam_s0`.
+One seed per arm, 20M positions each.
+
+| Run | Units on per layer (L1–L8) | Units on, total | Recipe variation (L2–8) | Puzzles | Move loss |
+|---|---|---|---|---|---|
+| Muon | 0, 1, 1, 5, 3, 2, 1, 1 | 14 | 0.04–0.12 | 67.98% | 1.7554 |
+| AdamW | 32, 16, 27, 20, 30, 23, 27, 29 | 204 | 0.13–0.29 | 67.90% | 1.7546 |
+
+Freeze ablation on both (`runs/exp_freeze_gab_20m.json`):
+
+| Run | Normal | Recipe locked | Puzzles gained / lost |
+|---|---|---|---|
+| Muon | 67.98% | 67.95% | 94 / 97 |
+| AdamW | 67.90% | 67.00% | 158 / 248 (McNemar χ² ≈ 20) |
+
+Reading it:
+
+- **Muon kills the board reader.** By 20M the Muon run looks like the 180M model: layer 1 dead, about one unit left per layer. On AdamW it stays alive. This matches both 2M seeds.
+- **A live board reader gets used.** Locking the AdamW model's recipe costs 0.9 points. That model depends on its board reader in a way the Muon model doesn't.
+- **But it doesn't make the model better.** Both arms land at the same score (67.98% vs 67.90%) and the same loss. The Muon model makes up for the dead reader elsewhere.
+
+### Conclusion
+
+In this reimplementation, Muon kills GAB's board reader early in training (mostly before 20M positions). The loss costs nothing, because a model with a working reader scores the same. What GAB needs is the learned templates and a fixed blend per layer and head. The board reader is about 85K weights (9% of the model) that can probably be replaced by 2K fixed recipe weights.
+
+Next test: train a "static GAB" with learned templates and a learned, board-independent recipe per layer and head, then compare it to the full model at 20M.
 
 ## Caveats
 
