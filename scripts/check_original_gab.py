@@ -1,6 +1,6 @@
 """Run our GAB checks on the ORIGINAL Pawn weights, using the original code.
 
-  cd ~/git/pawn-original && PYTHONPATH=. ~/git/pawn-repro/.venv/bin/python ~/git/pawn-repro/scripts/check_original_gab.py
+  cd <original pawn checkout> && PYTHONPATH=. <this repo>/.venv/bin/python <this repo>/scripts/check_original_gab.py
 
 Measures, per layer: board-reader hidden units that ever switch on, and how much the
 GAB bias changes from board to board. Then scores puzzles normal / recipe locked / GAB off.
@@ -8,6 +8,7 @@ GAB bias changes from board to board. Then scores puzzles normal / recipe locked
 
 import csv
 import json
+import os
 import sys
 
 import chess
@@ -18,7 +19,8 @@ import numpy as np
 from pawn import model as M
 from pawn.engine import Engine
 
-PUZZLES = sys.argv[1] if len(sys.argv) > 1 else "/Users/ryanbrandt/git/pawn-repro/data/puzzles.csv"
+REPRO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PUZZLES = sys.argv[1] if len(sys.argv) > 1 else os.path.join(REPRO, "data", "puzzles.csv")
 MODE = {"mode": "normal", "rec": None}
 orig = M.GAB.__call__
 
@@ -109,4 +111,4 @@ for mode, s in res.items():
 
 json.dump({"health": health, "puzzles": {k: float(v.mean()) for k, v in res.items()},
            "flips": {k: [int((v & ~base).sum()), int((~v & base).sum())] for k, v in res.items()}},
-          open("/Users/ryanbrandt/git/pawn-repro/runs/original_gab_check.json", "w"), indent=2)
+          open(os.path.join(REPRO, "runs", "original_gab_check.json"), "w"), indent=2)
