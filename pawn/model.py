@@ -27,6 +27,7 @@ class Config:
     gab_squeeze: int = 4  # per-square channels kept when compressing the board
     gab_hidden: int = 32
     gab_static: bool = False  # True: a fixed learned template mix per layer and head, no board reader
+    gab_norm: bool = False  # True: LayerNorm after the board reader's hidden layer and after the mix (as in the original Pawn)
     move_rank: int = 32
 
 
@@ -56,6 +57,9 @@ class GAB(nn.Module):
         self.hidden = nn.Linear(64 * c.gab_squeeze, c.gab_hidden, bias=False)
         self.mix = nn.Linear(c.gab_hidden, c.heads * c.templates, bias=False)
         self.mix.weight = self.mix.weight * 0.1
+        if c.gab_norm:
+            self.norm1 = nn.LayerNorm(c.gab_hidden)
+            self.norm2 = nn.LayerNorm(c.templates)
 
     def __call__(self, x, templates):
         B = x.shape[0]
@@ -65,7 +69,11 @@ class GAB(nn.Module):
             return (w @ t).reshape(B, self.heads, 64, 64)
         z = lin(self.squeeze, x).reshape(B, -1)
         z = nn.silu(lin(self.hidden, z))
+        if "norm1" in self:
+            z = self.norm1(z).astype(x.dtype)
         w = lin(self.mix, z).reshape(B, self.heads, self.t)
+        if "norm2" in self:
+            w = self.norm2(w).astype(x.dtype)
         t = templates.astype(x.dtype).reshape(self.t, 64 * 64)
         return (w @ t).reshape(B, self.heads, 64, 64)
 

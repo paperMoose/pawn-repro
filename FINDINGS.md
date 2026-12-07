@@ -116,3 +116,35 @@ Next test: train a "static GAB" with learned templates and a learned, board-inde
 - This is a reimplementation from the README, not the author's code. Initialization, the SiLU in the board reader, and the exact optimizer split are my reading of the description. The collapse may not happen in the original.
 - The 2M → 180M comparison is two different runs. The 180M checkpoints only start at 30M positions, so the early part of the collapse wasn't observed directly.
 - "Off" is a post-hoc removal, not a retrained ablation.
+
+## 5. The original Pawn doesn't collapse
+
+After the reproduction was done, I read the original code (github.com/d3xvn/pawn) and ran the same checks on its published weights with `scripts/check_original_gab.py`. That script uses the original model code and the same puzzle protocol as the original scorer.
+
+The original's board reader differs from mine in details the README doesn't mention. It averages channels instead of compressing them with learned weights, uses GELU with biases, and has a **LayerNorm after the hidden layer and after the mix**. Mine had no normalisation.
+
+How much the GAB bias changes between boards (relative to the average-board bias), per layer:
+
+| Model | L1 | L2–8 |
+|---|---|---|
+| Original, 180M (published weights) | 12% | 5–12% |
+| Mine, 180M, Muon | 0% | 0.4–1.4% |
+| Mine, 20M, Muon | 0% | 3–8% |
+| Mine, 20M, AdamW | (large, small base) | 5–14% |
+
+In the original, 31–32 of 32 hidden units stay on in every layer.
+
+Freeze ablation on the original (`runs/original_gab_check.json`):
+
+| Version | Puzzles | Gained / lost vs normal |
+|---|---|---|
+| Normal | 74.64% | |
+| Recipe locked to average | 74.31% | 137 / 170 (McNemar χ² ≈ 3.6, p ≈ 0.06) |
+| GAB removed | 2.43% | 30 / 7251 |
+
+### Revised conclusion
+
+- **The collapse is a property of my reimplementation, not of Pawn.** The original keeps its board reader alive under the same optimizer.
+- **Best explanation, under test: the LayerNorms.** They re-centre the board reader's numbers on every position, which should stop Muon from pushing units into the dead zone. Run `sweep_gab_norm` adds just those two LayerNorms to my version, still on Muon.
+- **The board reader is worth very little in either implementation.** Locking the original's recipe costs 0.33 points (borderline), and in my AdamW run it cost 0.9 points with no gain in overall score. The fixed maps do almost all of GAB's work.
+- **This is the lesson about reproductions:** a description that leaves out one normalisation layer produced a model that hit the headline number while one of its components silently died.
