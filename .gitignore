@@ -1,0 +1,8 @@
+data/
+runs/
+.venv/
+__pycache__/
+*.log
+lab/gab-lesson.json
+lab/progress.json
+.playwright-mcp/

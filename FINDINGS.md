@@ -1,0 +1,94 @@
+# Findings
+
+Clean-room reimplementation of [d3xvn/pawn](https://github.com/d3xvn/pawn), built from its README only, trained in MLX on an M3 Max.
+
+## 1. The reproduction matches
+
+| Run | Training positions | Puzzles solved | Author's number |
+|---|---|---|---|
+| `abl_2m` | 2M | 52.1% | 52.3% |
+| `pawn1m_180m` | 180M | 74.3% | 74.6% |
+
+Puzzles are the 10,000-puzzle DeepMind set: replay the setup move, then the model has to find the whole solution line (any checkmate counts). With 10,000 puzzles, chance alone moves a score by about ±0.4 points, so both gaps are noise.
+
+The full run took 5.7 hours at about 8,700 positions/sec. Solved rate by puzzle rating:
+
+| Rating | 400–799 | 800–1199 | 1200–1599 | 1600–1999 | 2000–2399 | 2400–2799 |
+|---|---|---|---|---|---|---|
+| Solved | 98% | 94% | 84% | 65% | 36% | 13% |
+
+Puzzle score during training: 66.2% at 26M positions, 68.9% at 51M, 70.5% at 77M, 70.8% at 102M, 71.4% at 128M, 72.2% at 154M, 74.0% at 179M, 74.3% final. The last jump comes from the final learning-rate cooldown.
+
+## 2. GAB stops reading the board
+
+GAB (Geometric Attention Bias) has two parts:
+
+- **16 shared templates.** Each one is a 64×64 map saying how much each square should attend to each other square. They are learned, and they turn out to be real chess geometry. Matching each template against simple relations gives diagonals, same file, same rank, knight jumps, and next-door squares. One template correlates with knight jumps at 0.55 in the 2M model.
+- **A board reader.** In every layer, a small network (squeeze → 32 hidden units → mix) looks at the current board and picks how much of each template to use, separately for each of the 4 heads.
+
+In our runs, the board reader dies while the templates stay:
+
+| Model | Layer 1 | Layers 2–8: hidden units that ever switch on (of 32) | How much the mix changes from board to board |
+|---|---|---|---|
+| 2M | 0 units | 6–28 | 0.26–0.84 |
+| 180M | 0 units | 1 each | 0.003–0.011 |
+
+The method is `scripts/check_gab.py`. It runs 4,096 validation positions. A unit counts as on if its input ever goes above −3; below that, SiLU outputs almost zero and passes back almost no gradient. Variation is the standard deviation of the mix weights across positions, averaged over heads and templates.
+
+Layer 1 is dead in both models, with pre-activations of −200 to −430. Across the saved 180M checkpoints (`runs/pawn1m_180m/history`), most of the collapse had already happened by 30M positions. Layer 8 held on longest and died during the final learning-rate decay, after about 150M positions.
+
+## 3. Experiment 1: freezing the board reader costs nothing at 180M
+
+`scripts/freeze_gab.py` scores three versions of the same weights:
+
+- **normal**: as trained.
+- **frozen**: each layer and head uses its average mix (over 16K positions) for every board. The geometry is kept and the board-reading is removed.
+- **off**: no GAB bias at all.
+
+| Model | Version | Puzzles | Move loss | Top-1 | Puzzles gained / lost vs normal |
+|---|---|---|---|---|---|
+| 2M | normal | 52.07% | 1.9296 | 43.97% | |
+| 2M | frozen | 51.35% | 1.9425 | 43.61% | 176 / 248 |
+| 2M | off | 4.01% | 7.4241 | 1.95% | 111 / 4917 |
+| 180M | normal | 74.32% | 1.6680 | 52.60% | |
+| 180M | frozen | 74.30% | 1.6681 | 52.58% | 33 / 35 |
+| 180M | off | 1.74% | 9.8886 | 2.93% | 20 / 7278 |
+
+Reading it:
+
+- **At 180M, board-reading contributes nothing measurable.** Freezing it flips 68 of 10,000 puzzles, split 33/35 (McNemar χ² = 0.06), and loss moves in the fourth decimal.
+- **At 2M it still mattered a little.** Freezing costs 0.7 points (248 lost vs 176 gained, McNemar χ² = 12.2, p ≈ 0.0005).
+- **The fixed geometry carries a lot of weight.** Removing GAB after training wrecks the model. This is not the same as training without GAB (that was the original ablation). The model was built around the bias, so taking it away puts it far outside anything it saw in training.
+
+So, in this reimplementation, the full-scale model ends up using GAB as a fixed set of learned geometry maps. The board-dependent part trains itself away.
+
+## 4. Experiment 2: does Muon kill it? (running)
+
+**Hypothesis.** GAB's weights are 2D matrices inside `blocks.*`, so they get Muon updates along with the rest of the layer. Muon's step size doesn't shrink when the gradient is small. Once a unit's input drifts negative it gets almost no gradient back and can't recover.
+
+**Test.** Same recipe, but `--gab-opt adam` moves GAB's `squeeze`, `hidden`, and `mix` weights to AdamW. Everything else stays the same. Runs: 2M × 2 seeds per arm (`abl_2m` is Muon seed 0), then a 20M pair. Script: `exp_gab_opt.sh`.
+
+### 2M results
+
+Board-reader health per layer (`check_gab.py`). Each cell shows units ever on (of 32) / mean pre-activation:
+
+| Run | L1 | L2 | L3 | L4 | L5 | L6 | L7 | L8 | Units on, total | Puzzles |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Muon, seed 0 (`abl_2m`) | 0 / −204 | 20 / −5.5 | 8 / −8.4 | 6 / −12.5 | 28 / −5.1 | 12 / −9.1 | 13 / −8.9 | 17 / −10.0 | 104 | 52.07% |
+| Muon, seed 1 | 2 / −22 | 19 / −4.9 | 17 / −6.4 | 12 / −9.7 | 7 / −11.7 | 9 / −11.5 | 20 / −8.0 | 5 / −12.2 | 91 | 51.14% |
+| AdamW, seed 0 | 29 / −4.4 | 28 / −3.1 | 32 / −1.3 | 25 / −2.7 | 29 / −2.0 | 31 / −2.1 | 26 / −4.8 | 32 / −3.5 | 232 | 51.81% |
+| AdamW, seed 1 | 32 / −5.7 | 20 / −3.2 | 25 / −2.9 | 24 / −2.9 | 32 / −1.9 | 25 / −3.9 | 30 / −1.8 | 32 / −2.4 | 240 | 53.03% |
+
+- **On AdamW the board reader stays alive.** Both seeds keep 20–32 units per layer, layer 1 included, and pre-activations sit near zero instead of drifting to −5 to −200. Under Muon, layer 1 died in one seed and nearly died in the other.
+- **The puzzle score doesn't settle anything yet.** AdamW averages 52.4% and Muon 51.6%. The gap of 0.8 points is smaller than the gap between two seeds of the same arm (up to 1.2 points).
+- So at 2M, Muon looks like the cause of the dying. Whether a live board reader actually helps the score has to come from the longer runs, since the 180M collapse happened somewhere between 2M and 30M positions.
+
+### 20M results
+
+Pending: `gabopt_20m_muon_s0` and `gabopt_20m_adam_s0`.
+
+## Caveats
+
+- This is a reimplementation from the README, not the author's code. Initialization, the SiLU in the board reader, and the exact optimizer split are my reading of the description. The collapse may not happen in the original.
+- The 2M → 180M comparison is two different runs. The 180M checkpoints only start at 30M positions, so the early part of the collapse wasn't observed directly.
+- "Off" is a post-hoc removal, not a retrained ablation.

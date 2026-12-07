@@ -1,0 +1,1126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pawn lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:ital,wght@0,400;0,500;1,400&family=Noto+Sans+Symbols+2&display=swap" rel="stylesheet">
+<style>
+:root {
+  --paper: #eef1ee;
+  --paper-2: #f7f8f6;
+  --ink: #18222e;
+  --ink-2: #56626e;
+  --ink-3: #8a959f;
+  --rule: #cdd5d9;
+  --rail: #18222e;
+  --rail-ink: #e6ebee;
+  --rail-ink-2: #8f9ca8;
+  --model: #2449e0;
+  --model-soft: rgba(36, 73, 224, 0.14);
+  --model-2: #00a888;
+  --you: #e9a100;
+  --you-ink: #8a5a00;
+  --you-soft: rgba(233, 161, 0, 0.16);
+  --neg: #d6453f;
+  --luck: rgba(24, 34, 46, 0.08);
+  --sq-light: #e2e7eb;
+  --sq-dark: #8c9caf;
+  --serif: "IBM Plex Serif", Georgia, serif;
+  --sans: "IBM Plex Sans", -apple-system, system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--paper); color: var(--ink); font: 15px/1.55 var(--sans); display: grid; grid-template-columns: 248px 1fr; }
+button, input, textarea, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--model); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* rail */
+.rail { background: var(--rail); color: var(--rail-ink); padding: 26px 18px; position: sticky; top: 0; height: 100vh; overflow-y: auto; display: flex; flex-direction: column; }
+.brand { display: flex; align-items: center; gap: 10px; margin: 0 6px 26px; }
+.brand svg { flex: none; }
+.brand b { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+.brand span { display: block; font-size: 12px; color: var(--rail-ink-2); }
+.path { list-style: none; margin: 0; padding: 0; position: relative; }
+.path::before { content: ""; position: absolute; left: 17px; top: 14px; bottom: 14px; width: 1px; background: #33414f; }
+.path a { display: flex; gap: 12px; align-items: center; padding: 7px 6px; border-radius: 6px; color: var(--rail-ink-2); text-decoration: none; position: relative; }
+.path a:hover { color: var(--rail-ink); }
+.path a.here { color: var(--rail-ink); background: #223040; }
+.node { width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; background: var(--rail); border: 1.5px solid #4a5867; flex: none; z-index: 1; }
+.path a.done .node { background: var(--model); border-color: var(--model); color: #fff; }
+.path a.next .node { border-color: var(--you); color: var(--you); }
+.path small { display: block; font-size: 11.5px; color: var(--rail-ink-2); line-height: 1.3; }
+.tools { margin-top: 22px; padding-top: 16px; border-top: 1px solid #2c3a48; }
+.tools a { display: block; padding: 7px 6px; color: var(--rail-ink-2); text-decoration: none; border-radius: 6px; }
+.tools a:hover, .tools a.here { color: var(--rail-ink); }
+.tools a.here { background: #223040; }
+.overnight { margin-top: auto; padding: 14px 6px 0; border-top: 1px solid #2c3a48; font-size: 12.5px; color: var(--rail-ink-2); }
+.overnight b { color: var(--rail-ink); font-weight: 500; }
+.meter { height: 4px; background: #2c3a48; border-radius: 2px; margin-top: 8px; overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--model); }
+
+/* main */
+main { min-width: 0; padding: 44px 56px 120px; }
+.wrap { max-width: 920px; }
+.kicker { color: var(--ink-2); font-size: 13.5px; margin-bottom: 6px; }
+h1 { font-family: var(--serif); font-weight: 500; font-size: 36px; line-height: 1.15; letter-spacing: -0.015em; margin: 0 0 8px; max-width: 22ch; }
+h2 { font-size: 17px; font-weight: 600; margin: 0 0 10px; letter-spacing: -0.005em; }
+h3 { font-size: 14px; font-weight: 600; margin: 0 0 8px; }
+.prose { font-family: var(--serif); font-size: 17px; line-height: 1.7; max-width: 64ch; }
+.prose p { margin: 0 0 14px; }
+.muted { color: var(--ink-2); }
+a { color: var(--model); text-decoration-thickness: 1px; text-underline-offset: 2px; }
+.btn, .path a, .tools a { text-decoration: none; }
+.small { font-size: 13px; }
+.term { border-bottom: 1.5px dotted var(--ink-3); cursor: help; position: relative; }
+.pop { position: fixed; z-index: 30; max-width: 300px; background: var(--ink); color: #eef1ee; font: 13.5px/1.5 var(--sans); padding: 10px 12px; border-radius: 8px; pointer-events: none; display: none; }
+.pop b { display: block; margin-bottom: 2px; }
+
+/* stage stepper */
+.stages { margin-top: 30px; border-left: 1.5px solid var(--rule); margin-left: 11px; }
+.stage { position: relative; padding: 0 0 30px 30px; }
+.stage::before { content: attr(data-n); position: absolute; left: -12.5px; top: 0; width: 24px; height: 24px; border-radius: 50%; background: var(--paper); border: 1.5px solid var(--rule); color: var(--ink-3); font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+.stage.done::before { content: "✓"; background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.stage.now::before { border-color: var(--you); color: var(--you-ink); background: var(--paper-2); box-shadow: 0 0 0 4px var(--you-soft); }
+.stage .title { font-weight: 600; font-size: 16px; line-height: 24px; margin-bottom: 4px; }
+.stage.later .title { color: var(--ink-3); }
+.stage.done .title { cursor: pointer; }
+.stage .summary { color: var(--ink-2); font-size: 14px; }
+.stage .body { margin-top: 12px; }
+.panel { background: var(--paper-2); border: 1px solid var(--rule); border-radius: 10px; padding: 18px 20px; }
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 8px; border: 1px solid var(--ink); background: var(--ink); color: var(--paper); font-weight: 600; cursor: pointer; font-size: 14.5px; }
+.btn:disabled { opacity: 0.35; cursor: default; }
+.btn.ghost { background: none; color: var(--ink); border-color: var(--rule); font-weight: 500; }
+.btn.ghost:hover { border-color: var(--ink-2); }
+textarea, input[type=text], input[type=number], select { background: #fff; border: 1px solid var(--rule); border-radius: 8px; padding: 9px 11px; }
+textarea { width: 100%; min-height: 96px; resize: vertical; font-family: var(--serif); font-size: 16px; line-height: 1.6; }
+.hint { font-size: 13px; color: var(--ink-2); margin-top: 6px; }
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+
+/* guess */
+.guess { padding: 16px 0; border-top: 1px solid var(--rule); }
+.guess:first-child { border-top: none; padding-top: 0; }
+.guess .what { font-weight: 600; }
+.slider-wrap { position: relative; margin: 26px 0 8px; height: 46px; }
+.slider-track { position: absolute; left: 0; right: 0; top: 18px; height: 6px; border-radius: 3px; background: var(--rule); }
+.slider-range { position: absolute; top: 18px; height: 6px; background: var(--you-soft); border: 1px solid var(--you); border-radius: 3px; }
+.slider-anchor { position: absolute; top: 8px; width: 2px; height: 26px; background: var(--ink-2); }
+.slider-anchor span { position: absolute; top: -18px; left: 50%; transform: translateX(-50%); font-size: 11.5px; color: var(--ink-2); white-space: nowrap; }
+.slider-band { position: absolute; top: 12px; height: 18px; background: var(--luck); }
+.handle { position: absolute; top: 9px; width: 24px; height: 24px; margin-left: -12px; border-radius: 50%; background: var(--you); border: 3px solid var(--paper-2); box-shadow: 0 0 0 1px var(--you); cursor: grab; touch-action: none; }
+.handle.edge { width: 14px; height: 14px; margin-left: -7px; top: 14px; background: var(--paper-2); border: 2px solid var(--you); box-shadow: none; }
+.handle:focus-visible { outline: 2px solid var(--ink); }
+.slider-axis { position: absolute; left: 0; right: 0; top: 34px; font-size: 11px; color: var(--ink-3); }
+.slider-axis span { position: absolute; transform: translateX(-50%); }
+.guess-read { font-size: 14px; }
+.guess-read b { color: var(--you-ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* live */
+.live-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.bar { height: 6px; background: var(--rule); border-radius: 3px; overflow: hidden; margin: 10px 0 6px; }
+.bar i { display: block; height: 100%; background: var(--model); transition: width .5s; }
+.phase { display: grid; grid-template-columns: 1fr 260px; gap: 24px; margin-top: 16px; align-items: start; }
+.phase-note { border-left: 2px solid var(--model); padding: 2px 0 2px 14px; font-size: 14px; }
+.phase-note b { display: block; margin-bottom: 4px; }
+.queue-item { display: flex; justify-content: space-between; font-size: 14px; padding: 6px 0; border-top: 1px solid var(--rule); }
+
+/* charts */
+svg text { font-family: var(--sans); font-size: 11px; fill: var(--ink-2); }
+.legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12.5px; color: var(--ink-2); margin-top: 6px; }
+.legend i { display: inline-block; width: 16px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 6px; }
+.legend i.dash { border-top-style: dashed; }
+.legend i.dot { width: 9px; height: 9px; border: none; border-radius: 50%; }
+.legend i.box { width: 12px; height: 10px; border: none; }
+.tip { position: fixed; pointer-events: none; z-index: 40; background: var(--ink); color: var(--paper); font-size: 12.5px; line-height: 1.45; padding: 7px 10px; border-radius: 7px; display: none; white-space: nowrap; }
+
+/* reveal */
+.verdict { font-size: 14px; margin-top: 4px; }
+.verdict b { font-weight: 600; }
+.stat { display: inline-block; margin-right: 34px; }
+.stat .v { font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; line-height: 1.15; }
+.stat .l { font-size: 12.5px; color: var(--ink-2); }
+.lookfor { border-left: 2px solid var(--you); padding-left: 14px; font-family: var(--serif); font-size: 16px; max-width: 64ch; }
+
+/* x-ray */
+.xr-controls { display: flex; gap: 14px; flex-wrap: wrap; align-items: end; margin: 18px 0 14px; }
+.xr-controls label { font-size: 12.5px; color: var(--ink-2); display: flex; flex-direction: column; gap: 4px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { padding: 5px 11px; border-radius: 999px; border: 1px solid var(--rule); background: none; cursor: pointer; font-size: 13px; }
+.chip.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.xr { display: grid; grid-template-columns: minmax(360px, 540px) 1fr; gap: 32px; align-items: start; }
+.board-wrap { position: relative; }
+.board { width: 100%; height: auto; display: block; user-select: none; }
+.board .sq { cursor: pointer; }
+.board .piece { font-family: "Noto Sans Symbols 2", "Segoe UI Symbol", serif; pointer-events: none; }
+.board-tools { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px; font-size: 13.5px; }
+.toggle { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; padding: 5px 10px; border: 1px solid var(--rule); border-radius: 999px; background: none; font-size: 13px; }
+.toggle.on { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+.layer { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 13.5px; }
+.layer input { flex: 1; accent-color: var(--model); }
+.moves { margin: 8px 0 0; }
+.mv { display: grid; grid-template-columns: 64px 1fr 52px; gap: 10px; align-items: center; padding: 4px 0; font-size: 14px; cursor: pointer; border-radius: 4px; }
+.mv:hover { background: var(--model-soft); }
+.mv .track { height: 8px; background: var(--rule); border-radius: 4px; overflow: hidden; }
+.mv .track i { display: block; height: 100%; border-radius: 4px; }
+.mv .pct { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-2); }
+.mv .san { font-weight: 600; }
+.answer { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--rule); font-size: 14px; }
+.tag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--rule); margin-left: 6px; }
+.tag.yes { border-color: var(--model); color: var(--model); }
+.tag.no { border-color: var(--neg); color: var(--neg); }
+.templates { display: grid; grid-template-columns: repeat(8, 1fr); gap: 12px; margin-top: 12px; }
+.tpl { cursor: default; }
+.tpl svg { width: 100%; height: auto; display: block; border-radius: 3px; }
+.tpl .cap { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--ink-2); margin-top: 3px; }
+.tpl.top svg { outline: 2px solid var(--model); outline-offset: 1px; }
+.mixbar { height: 4px; background: var(--rule); border-radius: 2px; margin-top: 3px; position: relative; overflow: hidden; }
+.mixbar i { position: absolute; top: 0; bottom: 0; }
+.note { background: var(--you-soft); border-radius: 8px; padding: 10px 14px; font-size: 14px; margin-top: 12px; }
+
+/* journal / intuition */
+.entry { padding: 18px 0; border-top: 1px solid var(--rule); }
+.entry:first-child { border-top: none; }
+.entry .meta { font-size: 12.5px; color: var(--ink-2); }
+.entry blockquote { margin: 8px 0 0; font-family: var(--serif); font-size: 16.5px; line-height: 1.65; max-width: 64ch; }
+table.log { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.log th { text-align: left; font-weight: 500; color: var(--ink-2); font-size: 12.5px; padding: 6px 10px 6px 0; border-bottom: 1px solid var(--rule); }
+table.log td { padding: 10px 10px 10px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
+table.log td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+table.log textarea { min-height: 40px; font-size: 14px; font-family: var(--sans); }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.section { margin-top: 36px; }
+
+@media (max-width: 980px) {
+  body { grid-template-columns: 1fr; }
+  .rail { position: static; height: auto; }
+  main { padding: 28px 20px 80px; }
+  .xr, .phase, .grid2 { grid-template-columns: 1fr; }
+  .templates { grid-template-columns: repeat(4, 1fr); }
+}
+</style>
+</head>
+<body>
+<nav class="rail" id="rail"></nav>
+<main><div class="wrap" id="view"></div></main>
+<div class="pop" id="pop"></div>
+<div class="tip" id="tip"></div>
+<script>
+/* ============================================================ content */
+const GLOSSARY = {
+  "token": ["Token", "One unit of input to a transformer. Pawn reads 64 of them, one per square."],
+  "attention": ["Attention", "How squares share information. Each square scores every other square on how relevant it is right now, then mixes in what the high scorers know."],
+  "seed": ["Seed", "The number that fixes a run's randomness: the starting weights and the order the data arrives in. Same seed, same model."],
+  "learning rate": ["Learning rate (step size)", "How far each nudge moves the weights. Normal here is 0.02."],
+  "loss": ["Loss", "How wrong the model's guesses were. Here it measures how surprised the model was by Stockfish's preferred moves. Lower is better."],
+  "gab": ["GAB (Geometric Attention Bias)", "Learned patterns over the board that push attention toward chess-shaped relationships, blended differently for every position."],
+  "template": ["Template", "One of GAB's 16 learned 64×64 patterns. For each square, it says how much to look at every other square."],
+  "width": ["Width", "How many numbers describe each square inside the model. Normal is 96."],
+  "depth": ["Depth", "How many layers, meaning rounds of squares talking to each other. Normal is 8."],
+  "baseline": ["Baseline", "The unchanged recipe. Every experiment is compared against it."],
+  "luck range": ["Luck range", "The spread between your baseline runs. A result inside it might be luck."],
+  "parameter": ["Parameters", "The model's adjustable numbers. Pawn has about 945,000. Training is the process of setting them."],
+  "position": ["Training position", "One example: a board, plus the moves Stockfish liked and how much it liked each."],
+  "dead unit": ["Dead unit", "A part of the network whose inputs got pushed so far negative that it outputs zero for every position. With zero output there's no gradient, so it never recovers."],
+  "gradient": ["Gradient", "For every weight, which direction to move it to make the loss smaller, and how strongly."],
+};
+
+const MISSIONS = [
+  {
+    id: "meet", title: "Meet the model", short: "What it sees",
+    question: "What does a model that never thinks ahead actually see?",
+    idea: [
+      "Pawn gets one look at the board and names a move. No searching, no \"if I go here, they go there.\" Every puzzle it solves, it solves on instinct.",
+      "It doesn't see a picture. It sees 64 [[token|tokens]], one per square, each saying which piece is there. When it's Black's turn the board is flipped, so the model always plays up the board. The squares then pass information to each other through [[attention]], eight rounds of it, and out comes a score for every possible move.",
+    ],
+    tasks: [
+      ["opened", "Open the X-ray on any puzzle"],
+      ["clicked", "Click a square and see where it looks"],
+      ["flipped", "Turn on the model's view for a Black-to-move puzzle"],
+      ["missed", "Open a puzzle the model misses and see what it wanted instead"],
+    ],
+    explain: "In your own words: what does the model see, and what does it lack that a human player has?",
+  },
+  {
+    id: "luck", title: "How much is luck?", short: "Same recipe, twice",
+    question: "If you train the exact same recipe twice, do you get the same model?",
+    idea: [
+      "Training starts from random numbers and sees the data in a random order. A [[seed]] fixes that randomness. Change the seed and you get a different model, even with an identical recipe.",
+      "Before any experiment means anything, you need to know how much the score moves on luck alone. Otherwise you'll celebrate a 1-point gain that was just a lucky seed. This is the most skipped step in machine learning, and the one that matters most.",
+    ],
+    knob: "baseline", need: "baselines",
+    lookfor: "How far apart are your baselines? That gap is your [[luck range]]. From here on, any result that lands inside it proves nothing.",
+    explain: "Why does the same recipe give different scores, and what does that mean for every experiment after this one?",
+  },
+  {
+    id: "lr", title: "Step size", short: "Nudge size",
+    question: "What happens when each nudge to the weights is much bigger or much smaller?",
+    idea: [
+      "Training is thousands of small nudges. After each batch of 1,024 positions, every weight moves a little in the direction that would have made that batch less wrong. That direction is the [[gradient]]. How far it moves is the [[learning rate]].",
+      "Too small and the model crawls. Too big and it overshoots, bouncing around or blowing up entirely. The shape of the [[loss]] curve tells you which one happened.",
+      "To feel this before running anything, walk the 3D landscape in the lesson {{/lesson/gradient|Walking downhill blindfolded}}.",
+    ],
+    knob: "lr", need: [0, 1],
+    lookfor: "Compare the curves, not just the final scores. A crawling run is still falling steeply at the end. An overshooting run is jagged, stalls high, or shoots up.",
+    explain: "What does the step size do, and how would you recognize each failure from the loss curve alone?",
+  },
+  {
+    id: "gab", title: "Geometry", short: "GAB on or off",
+    question: "Does it help to give the model a head start on how chess pieces move?",
+    idea: [
+      "Out of the box, the model doesn't know that e4 and h7 share a diagonal. To a transformer, squares are just 64 slots in a row.",
+      "[[gab|GAB]] gives it 16 learnable patterns over the board, called [[template|templates]]. Each layer looks at the position and blends the templates it thinks matter right now. The original author says removing it costs about 10 puzzle points.",
+    ],
+    knob: "gab", need: [0],
+    lookfor: "Open the X-ray on a GAB run and study the templates. Do any look like a piece's moves? Then compare: which puzzles did GAB solve that the GAB-off run missed? One more thing to find: one of the eight layers has a GAB that does nothing at all. Find it and work out why.",
+    explain: "What does GAB do, and why might it matter more for a tiny model than a huge one?",
+  },
+  {
+    id: "shape", title: "Wide or deep", short: "Same size, new shape",
+    question: "With the same number of weights, is it better to describe each square richly, or to think in more rounds?",
+    idea: [
+      "[[width|Width]] is how many numbers describe each square. [[depth|Depth]] is how many rounds the squares get to talk to each other. At a fixed number of [[parameter|parameters]], you can trade one for the other.",
+      "Chess often needs chains of reasoning: this piece is pinned, so that square is undefended, so this capture works. Each link in the chain might need its own round.",
+    ],
+    knob: "shape", need: [0, 1],
+    lookfor: "Look at the puzzle ratings. If depth buys longer reasoning chains, the deeper model should gain most on the hard puzzles.",
+    explain: "Which shape won, and what does that suggest about what chess asks of the model?",
+  },
+  {
+    id: "data", title: "More data", short: "What more buys",
+    question: "How much better does the model get when it sees more examples?",
+    idea: [
+      "Same model, same recipe, different amounts of data. This is the question behind every expensive training run: what do you get for more?",
+      "Plot score against data and look at the shape. Doubling the data rarely doubles the gain. Each doubling buys a bit less, and how much less tells you whether more data is worth paying for.",
+    ],
+    knob: "data", need: [0, 1],
+    lookfor: "Look at the scaling chart. The horizontal axis doubles at each step. If the points form a straight line, every doubling buys the same gain. Use that line to guess tonight's 180M-position run before it finishes.",
+    explain: "What does more data buy, and what would you predict for 180 times more?",
+  },
+  {
+    id: "big", title: "The big run", short: "180M positions overnight",
+    question: "What happens with 180 million positions instead of 1 million?",
+    idea: [
+      "Tonight's run uses the exact recipe from your baselines, with 180 times the data. It takes about 7 hours on this Mac. The original author got 74.6% on the same puzzles.",
+      "Put your guess on the record before it finishes. Use what you learned from the data mission.",
+    ],
+    big: true,
+    lookfor: "Compare the rating buckets with your 1M-position baselines. Where did the extra data help most: easy tactics or deep ones?",
+    explain: "What changed between your small models and this one, and what still doesn't work?",
+  },
+];
+
+/* ============================================================ helpers */
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const pct = (x, d = 1) => x == null ? "–" : (100 * x).toFixed(d) + "%";
+const pts = (x, d = 1) => (x >= 0 ? "+" : "−") + Math.abs(100 * x).toFixed(d);
+const api = async (url, body) => {
+  const r = await fetch(url, body ? { method: "POST", body: JSON.stringify(body) } : {});
+  return r.json();
+};
+const terms = s => esc(s)
+  .replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, k, label) => `<span class="term" tabindex="0" data-term="${k}">${label || k}</span>`)
+  .replace(/\{\{([^|}]+)\|([^}]+)\}\}/g, '<a href="$1">$2</a>');
+const C = { model: "var(--model)", model2: "var(--model-2)", base: "#8a959f", you: "var(--you)", ink: "var(--ink)", neg: "var(--neg)" };
+
+let S = null;
+const drafts = JSON.parse(localStorage.getItem("pawn-drafts") || "{}");
+const saveDraft = (k, v) => { drafts[k] = v; localStorage.setItem("pawn-drafts", JSON.stringify(drafts)); };
+const openStages = {};
+
+function tipAt(ev, html) { const t = $("#tip"); t.innerHTML = html; t.style.display = "block"; t.style.left = Math.min(ev.clientX + 14, innerWidth - t.offsetWidth - 8) + "px"; t.style.top = ev.clientY + 14 + "px"; }
+function tipOff() { $("#tip").style.display = "none"; }
+
+document.addEventListener("mouseover", ev => {
+  const t = ev.target.closest && ev.target.closest(".term");
+  const p = $("#pop");
+  if (!t) { p.style.display = "none"; return; }
+  const g = GLOSSARY[t.dataset.term]; if (!g) return;
+  p.innerHTML = `<b>${esc(g[0])}</b>${esc(g[1])}`;
+  const r = t.getBoundingClientRect();
+  p.style.display = "block";
+  p.style.left = Math.min(r.left, innerWidth - 320) + "px";
+  p.style.top = (r.bottom + 8) + "px";
+});
+document.addEventListener("focusin", ev => { if (ev.target.classList && ev.target.classList.contains("term")) ev.target.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })); });
+
+/* ============================================================ derived data */
+const done = e => e.status === "done" && e.puzzles != null;
+function optOf(e) {
+  if (e.option != null) return e.option;
+  const c = (e.change || "").toLowerCase();
+  return /bigger|64 wide|double/.test(c) ? 1 : 0;
+}
+const baselineRuns = () => S.experiments.filter(e => e.knob === "baseline");
+const doneBaselines = () => baselineRuns().filter(done);
+function luck() {
+  const b = doneBaselines().map(e => e.puzzles);
+  if (!b.length) return null;
+  const mean = b.reduce((a, x) => a + x, 0) / b.length;
+  return { n: b.length, mean, lo: Math.min(...b), hi: Math.max(...b), spread: Math.max(...b) - Math.min(...b) };
+}
+function missionExps(m) {
+  if (!m.knob) return [];
+  return S.experiments.filter(e => e.knob === m.knob);
+}
+function missing(m) {
+  if (!m.knob) return [];
+  const ex = missionExps(m).filter(e => e.status !== "stopped");
+  if (m.need === "baselines") return Array.from({ length: Math.max(0, 3 - ex.length) }, () => 0);
+  return m.need.filter(o => !ex.some(e => optOf(e) === o));
+}
+function relevant(m) {
+  // the experiments this mission is about: one per needed option (latest), or all baselines
+  if (!m.knob) return [];
+  const ex = missionExps(m).filter(e => e.status !== "stopped");
+  if (m.need === "baselines") return ex;
+  return m.need.map(o => ex.filter(e => optOf(e) === o).pop()).filter(Boolean);
+}
+const prog = id => (S.progress && S.progress[id]) || {};
+
+function stageState(m) {
+  const p = prog(m.id);
+  const stages = [];
+  stages.push({ key: "idea", title: "The idea", done: !!p.read });
+  if (m.tasks) {
+    const t = p.tasks || {};
+    stages.push({ key: "explore", title: "Explore", done: m.tasks.every(([k]) => t[k]) });
+  } else if (m.big) {
+    stages.push({ key: "guess", title: "Your guess", done: p.guess != null });
+    stages.push({ key: "watch", title: "Watch it train", done: S.full.stage === "done" });
+    stages.push({ key: "reveal", title: "What happened", done: !!p.revealed });
+  } else {
+    stages.push({ key: "guess", title: "Your guess", done: missing(m).length === 0 });
+    const rel = relevant(m);
+    stages.push({ key: "run", title: "Run it", done: missing(m).length === 0 && rel.length > 0 && rel.every(e => e.status === "done") });
+    stages.push({ key: "reveal", title: "What happened", done: !!p.revealed });
+  }
+  stages.push({ key: "explain", title: "Explain it", done: !!p.explanation });
+  const now = stages.findIndex(s => !s.done);
+  return { stages, now: now === -1 ? stages.length : now };
+}
+const missionDone = m => stageState(m).now === stageState(m).stages.length;
+const nextMission = () => MISSIONS.find(m => !missionDone(m));
+
+/* ============================================================ rail */
+function renderRail() {
+  const route = location.hash.slice(2).split("?")[0] || "";
+  const nxt = nextMission();
+  const f = S.full;
+  let ov = "";
+  if (f.stage === "download") ov = `<b>Downloading data</b> for tonight's run<div class="meter"><i style="width:${(100 * f.download_bytes / f.download_total).toFixed(1)}%"></i></div><div style="margin-top:4px">${(f.download_bytes / 1e9).toFixed(1)} of ${(f.download_total / 1e9).toFixed(1)} GB</div>`;
+  else if (f.stage === "prep") ov = `<b>Preparing 180M positions</b><div class="meter"><i style="width:50%"></i></div>`;
+  else if (f.stage === "training") {
+    const l = f.log, fr = l.total ? l.positions / l.total : 0;
+    const eta = l.pos_per_s ? (l.total - l.positions) / l.pos_per_s / 3600 : null;
+    ov = `<b>Big run training</b><div class="meter"><i style="width:${(100 * fr).toFixed(1)}%"></i></div><div style="margin-top:4px">${(100 * fr).toFixed(1)}%${eta != null ? `, about ${eta.toFixed(1)} h left` : ""}</div>`;
+  } else if (f.stage === "done") ov = `<b>Big run finished</b><div style="margin-top:4px">${pct(f.log.puzzles && (f.log.puzzles.all ?? f.log.puzzles))} of puzzles</div>`;
+  $("#rail").innerHTML = `
+    <div class="brand"><svg width="28" height="28" viewBox="0 0 28 28"><rect width="28" height="28" rx="6" fill="#2449e0"/><text x="14" y="21" text-anchor="middle" style="font-size:20px;fill:#fff" font-family="Noto Sans Symbols 2, serif">♟</text></svg>
+      <div><b>Pawn lab</b><span>Learn ML by training a chess model</span></div></div>
+    <ol class="path">${MISSIONS.map((m, i) => {
+      const cls = [missionDone(m) ? "done" : "", m === nxt ? "next" : "", route === "m/" + m.id ? "here" : ""].join(" ");
+      return `<li><a href="#/m/${m.id}" class="${cls}"><span class="node">${missionDone(m) ? "✓" : i + 1}</span><span>${esc(m.title)}<small>${esc(m.short)}</small></span></a></li>`;
+    }).join("")}</ol>
+    <div class="tools">
+      <a href="#/xray" class="${route === "xray" ? "here" : ""}">Model X-ray</a>
+      <a href="/lesson/gradient">Lesson: walking downhill</a>
+      <a href="/lesson/gab">Lesson: who should a square listen to?</a>
+      <a href="#/intuition" class="${route === "intuition" ? "here" : ""}">Your intuition</a>
+      <a href="#/journal" class="${route === "journal" ? "here" : ""}">Journal</a>
+    </div>
+    <div class="overnight">${ov}</div>`;
+}
+
+/* ============================================================ charts */
+function lossChart(el, series, opts = {}) {
+  series = series.filter(s => s.points && s.points.length);
+  if (!series.length) { el.innerHTML = `<div class="muted small">The first numbers arrive about 10 seconds after a run starts.</div>`; return; }
+  const W = Math.max(320, el.clientWidth || 640), H = opts.height || 230, m = { l: 40, r: 14, t: opts.phases ? 24 : 10, b: 28 };
+  const xMax = opts.xMax || Math.max(...series.flatMap(s => s.points.map(p => p[0])));
+  const ys = series.flatMap(s => s.points.map(p => p[1])).filter(y => y != null && isFinite(y));
+  const yMin = Math.max(0, Math.floor(Math.min(...ys) - 0.15));
+  const yMax = Math.max(yMin + 1, Math.ceil(Math.min(Math.max(...ys), 9)));
+  const X = x => m.l + x / xMax * (W - m.l - m.r);
+  const Y = y => m.t + (1 - (Math.min(y, yMax) - yMin) / (yMax - yMin || 1)) * (H - m.t - m.b);
+  let g = "";
+  if (opts.phases) {
+    const [w, d] = opts.phases;
+    g += `<rect x="${X(0)}" y="${m.t}" width="${X(w) - X(0)}" height="${H - m.t - m.b}" fill="var(--you-soft)"/>`;
+    g += `<rect x="${X(d)}" y="${m.t}" width="${X(xMax) - X(d)}" height="${H - m.t - m.b}" fill="var(--model-soft)" opacity=".6"/>`;
+    g += `<text x="${X(0) + 4}" y="${m.t - 8}">warm-up</text><text x="${(X(w) + X(d)) / 2}" y="${m.t - 8}" text-anchor="middle">full speed</text><text x="${X(xMax)}" y="${m.t - 8}" text-anchor="end">cool-down</text>`;
+  }
+  const ticks = 4, ySteps = yMax - yMin <= 8 ? yMax - yMin : ticks;
+  for (let i = 0; i <= ySteps; i++) {
+    const y = yMin + (yMax - yMin) * i / ySteps;
+    g += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(y)}" y2="${Y(y)}" stroke="var(--rule)" stroke-width="${i ? 0.6 : 1}"/><text x="${m.l - 6}" y="${Y(y) + 4}" text-anchor="end">${y.toFixed(y % 1 ? 1 : 0)}</text>`;
+  }
+  for (let i = 0; i <= ticks; i++) {
+    const x = xMax * i / ticks;
+    g += `<text x="${X(x)}" y="${H - 8}" text-anchor="${i === 0 ? "start" : i === ticks ? "end" : "middle"}">${x >= 1e6 ? (x / 1e6).toFixed(x % 1e6 ? 2 : 0) + "M" : Math.round(x / 1e3) + "K"}</text>`;
+  }
+  const path = p => p.filter(q => q[1] != null && isFinite(q[1])).map((q, i) => `${i ? "L" : "M"}${X(q[0]).toFixed(1)},${Y(q[1]).toFixed(1)}`).join("");
+  series.forEach(s => g += `<path d="${path(s.points)}" fill="none" stroke="${s.color}" stroke-width="2" ${s.dash ? 'stroke-dasharray="5 4"' : ""} stroke-linejoin="round"/>`);
+  g += `<line class="xh" y1="${m.t}" y2="${H - m.b}" stroke="var(--ink-2)" stroke-width="1" style="display:none"/><rect class="hit" x="${m.l}" y="0" width="${W - m.l - m.r}" height="${H}" fill="transparent"/>`;
+  el.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="${esc(opts.label || "Loss curve")}">${g}</svg>
+    <div class="legend">${series.map(s => `<span><i class="${s.dash ? "dash" : ""}" style="border-color:${s.color}"></i>${esc(s.name)}</span>`).join("")}<span>${esc(opts.caption || "Loss (lower is better) against positions seen")}</span></div>`;
+  const hit = $(".hit", el), xh = $(".xh", el);
+  hit.onmousemove = ev => {
+    const r = hit.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * xMax;
+    const rows = series.map(s => { const p = s.points.reduce((a, b) => Math.abs(b[0] - x) < Math.abs(a[0] - x) ? b : a); return [s, p]; });
+    xh.setAttribute("x1", X(rows[0][1][0])); xh.setAttribute("x2", X(rows[0][1][0])); xh.style.display = "";
+    tipAt(ev, `${(rows[0][1][0] / 1e6).toFixed(2)}M positions<br>` + rows.map(([s, p]) => `${esc(s.name)}: ${p[1] == null ? "blew up" : p[1].toFixed(3)}`).join("<br>"));
+  };
+  hit.onmouseleave = () => { tipOff(); xh.style.display = "none"; };
+}
+
+function baselineCurve(len) {
+  const cs = doneBaselines().map(e => e.log.curve).filter(c => c.length === len);
+  if (!cs.length) return null;
+  return cs[0].map((p, i) => [p[0], cs.reduce((a, c) => a + (c[i][1] ?? 0), 0) / cs.length]);
+}
+function phasesFor(positions) {
+  const steps = Math.floor(positions / 1024);
+  return [Math.min(500, Math.max(1, Math.floor(steps / 10))) * 1024, 0.75 * steps * 1024];
+}
+
+/* number line: luck band, baseline mean, your guess (range), actual */
+function numberLine(rows, opts = {}) {
+  const L = luck();
+  const vals = rows.flatMap(r => [r.actual, r.guess && r.guess.lo, r.guess && r.guess.hi, r.guess && r.guess.v]).filter(v => v != null);
+  if (L) vals.push(L.lo, L.hi);
+  let lo = Math.max(0, Math.floor((Math.min(...vals) - 0.02) * 20) / 20), hi = Math.min(1, Math.ceil((Math.max(...vals) + 0.02) * 20) / 20);
+  const W = 640, rowH = 46, m = { l: 170, r: 20, t: 10, b: 28 }, H = m.t + rows.length * rowH + m.b;
+  const X = v => m.l + (v - lo) / (hi - lo) * (W - m.l - m.r);
+  let g = "";
+  if (L && L.n > 1) g += `<rect x="${X(L.lo)}" y="${m.t}" width="${Math.max(2, X(L.hi) - X(L.lo))}" height="${rows.length * rowH}" fill="var(--luck)"/>`;
+  if (L) g += `<line x1="${X(L.mean)}" x2="${X(L.mean)}" y1="${m.t}" y2="${m.t + rows.length * rowH}" stroke="var(--ink-3)" stroke-dasharray="3 3"/>`;
+  const step = (hi - lo) > 0.3 ? 0.1 : 0.05;
+  for (let t = Math.ceil(lo / step) * step; t <= hi + 1e-9; t += step) g += `<text x="${X(t)}" y="${H - 8}" text-anchor="middle">${Math.round(100 * t)}%</text>`;
+  rows.forEach((r, i) => {
+    const y = m.t + i * rowH + rowH / 2;
+    g += `<text x="${m.l - 12}" y="${y + 4}" text-anchor="end" style="fill:var(--ink);font-size:12.5px">${esc(r.label)}</text>`;
+    g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y}" y2="${y}" stroke="var(--rule)"/>`;
+    if (r.guess && r.guess.lo != null) g += `<rect x="${X(r.guess.lo)}" y="${y - 5}" width="${Math.max(2, X(r.guess.hi) - X(r.guess.lo))}" height="10" rx="5" fill="var(--you-soft)" stroke="var(--you)"/>`;
+    if (r.guess && r.guess.v != null) g += `<path d="M${X(r.guess.v)},${y - 8} l7,8 l-7,8 l-7,-8z" fill="var(--you)" stroke="var(--paper-2)" stroke-width="1.5"><title>Your guess: ${pct(r.guess.v)}</title></path>`;
+    if (r.actual != null) g += `<circle cx="${X(r.actual)}" cy="${y}" r="7" fill="var(--model)" stroke="var(--paper-2)" stroke-width="2"><title>Actual: ${pct(r.actual)}</title></circle>`;
+    else g += `<text x="${m.l + 8}" y="${y - 8}" style="font-size:11px">${esc(r.pending || "waiting")}</text>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px" role="img" aria-label="Guesses against results">${g}</svg>
+    <div class="legend"><span><i class="dot" style="background:var(--you);border-radius:2px;transform:rotate(45deg)"></i>Your guess and range</span><span><i class="dot" style="background:var(--model)"></i>What actually happened</span>${L && L.n > 1 ? `<span><i class="box" style="background:var(--luck)"></i>Luck range (${L.n} baselines)</span>` : ""}${L ? `<span><i class="dash" style="border-color:var(--ink-3)"></i>Baseline average</span>` : ""}</div>`;
+}
+
+/* ============================================================ guess slider */
+function guessSlider(key, anchor) {
+  const L = luck();
+  const d = drafts[key] || {};
+  const v = d.v ?? (anchor ?? 0.4), lo = d.lo ?? Math.max(0, v - 0.05), hi = d.hi ?? Math.min(0.8, v + 0.05);
+  saveDraft(key, { ...d, v, lo, hi });
+  const id = key.replace(/\W/g, "_");
+  return `<div class="slider-wrap" id="sl_${id}" data-key="${key}">
+    <div class="slider-track"></div>
+    ${L && L.n > 1 ? `<div class="slider-band" style="left:${100 * L.lo / 0.8}%;width:${100 * (L.hi - L.lo) / 0.8}%"></div>` : ""}
+    ${L ? `<div class="slider-anchor" style="left:${100 * L.mean / 0.8}%"><span>baseline ${pct(L.mean)}</span></div>` : ""}
+    <div class="slider-range"></div>
+    <div class="handle edge" data-h="lo" tabindex="0" role="slider" aria-label="Low end of your range"></div>
+    <div class="handle edge" data-h="hi" tabindex="0" role="slider" aria-label="High end of your range"></div>
+    <div class="handle" data-h="v" tabindex="0" role="slider" aria-label="Your guess"></div>
+    <div class="slider-axis">${[0, 0.2, 0.4, 0.6, 0.8].map(t => `<span style="left:${100 * t / 0.8}%">${t * 100}%</span>`).join("")}</div>
+  </div><div class="guess-read" id="rd_${id}"></div>`;
+}
+function wireSlider(key) {
+  const id = key.replace(/\W/g, "_"), el = $("#sl_" + id); if (!el) return;
+  const paint = () => {
+    const d = drafts[key];
+    $(".slider-range", el).style.left = 100 * d.lo / 0.8 + "%"; $(".slider-range", el).style.width = 100 * (d.hi - d.lo) / 0.8 + "%";
+    $('[data-h="v"]', el).style.left = 100 * d.v / 0.8 + "%"; $('[data-h="lo"]', el).style.left = 100 * d.lo / 0.8 + "%"; $('[data-h="hi"]', el).style.left = 100 * d.hi / 0.8 + "%";
+    $("#rd_" + id).innerHTML = `I think <b>${pct(d.v)}</b>, and I'm 80% sure it lands between <b>${pct(d.lo, 0)}</b> and <b>${pct(d.hi, 0)}</b>.`;
+  };
+  const set = (h, val) => {
+    const d = { ...drafts[key] }; val = Math.max(0, Math.min(0.8, Math.round(val * 200) / 200));
+    if (h === "v") { const w = d.v - d.lo, w2 = d.hi - d.v; d.v = val; d.lo = Math.max(0, val - w); d.hi = Math.min(0.8, val + w2); }
+    if (h === "lo") d.lo = Math.min(val, d.v);
+    if (h === "hi") d.hi = Math.max(val, d.v);
+    saveDraft(key, d); paint();
+  };
+  $$(".handle", el).forEach(hd => {
+    hd.onpointerdown = ev => {
+      hd.setPointerCapture(ev.pointerId);
+      const move = e => { const r = el.getBoundingClientRect(); set(hd.dataset.h, (e.clientX - r.left) / r.width * 0.8); };
+      hd.onpointermove = move; hd.onpointerup = () => { hd.onpointermove = null; };
+    };
+    hd.onkeydown = ev => {
+      const d = drafts[key][hd.dataset.h];
+      if (ev.key === "ArrowRight" || ev.key === "ArrowUp") { set(hd.dataset.h, d + 0.005); ev.preventDefault(); }
+      if (ev.key === "ArrowLeft" || ev.key === "ArrowDown") { set(hd.dataset.h, d - 0.005); ev.preventDefault(); }
+    };
+  });
+  paint();
+}
+
+/* ============================================================ mission view */
+let viewSig = "";
+function missionView(m, force) {
+  const st = stageState(m);
+  const sig = JSON.stringify([m.id, st.stages.map(s => s.done), Object.keys(openStages).filter(k => openStages[k]), relevant(m).map(e => [e.id, e.status])]);
+  if (!force && sig === viewSig) { updateLive(m); return; }
+  if (!force && document.activeElement && document.activeElement.matches("textarea, input")) { updateLive(m); return; }
+  viewSig = sig;
+  const idx = MISSIONS.indexOf(m);
+  const body = st.stages.map((s, i) => {
+    const cls = s.done ? "done" : i === st.now ? "now" : "later";
+    const open = i === st.now || openStages[m.id + s.key];
+    let inner = "";
+    if (open) inner = `<div class="body">${stageBody(m, s.key, i === st.now)}</div>`;
+    else if (s.done) inner = `<div class="summary">${stageSummary(m, s.key)}</div>`;
+    return `<div class="stage ${cls}" data-n="${i + 1}"><div class="title" ${s.done ? `data-toggle="${s.key}"` : ""}>${esc(s.title)}</div>${inner}</div>`;
+  }).join("");
+  $("#view").innerHTML = `
+    <div class="kicker">Mission ${idx + 1} of ${MISSIONS.length}</div>
+    <h1>${esc(m.question)}</h1>
+    <div class="stages">${body}</div>
+    ${st.now === st.stages.length ? `<div class="panel" style="margin-top:8px"><h2>Mission complete</h2><p class="muted" style="margin:0 0 12px">Your explanation is saved in the journal.</p>${MISSIONS[idx + 1] ? `<a class="btn" href="#/m/${MISSIONS[idx + 1].id}">Start mission ${idx + 2}: ${esc(MISSIONS[idx + 1].title)}</a>` : ""}</div>` : ""}`;
+  $$("[data-toggle]").forEach(t => t.onclick = () => { openStages[m.id + t.dataset.toggle] = !openStages[m.id + t.dataset.toggle]; missionView(m, true); });
+  wireMission(m);
+  updateLive(m);
+}
+
+function stageSummary(m, key) {
+  const p = prog(m.id);
+  if (key === "idea") return "Read.";
+  if (key === "explore") return "All four done.";
+  if (key === "guess") {
+    if (m.big) return `You guessed ${pct(p.guess.v)}.`;
+    return relevant(m).map(e => `${esc(e.change)}: ${e.guess ? pct(e.guess.v) : "“" + esc(e.prediction) + "”"}`).join(" · ");
+  }
+  if (key === "run") return relevant(m).map(e => `${esc(e.change)}: ${pct(e.puzzles)}`).join(", ");
+  if (key === "watch") return "Finished.";
+  if (key === "reveal") return "Reviewed.";
+  if (key === "explain") return `“${esc((p.explanation || "").slice(0, 140))}${(p.explanation || "").length > 140 ? "…" : ""}”`;
+  return "";
+}
+
+function stageBody(m, key, isNow) {
+  const p = prog(m.id);
+  if (key === "idea") return `<div class="prose">${m.idea.map(t => `<p>${terms(t)}</p>`).join("")}</div>
+    ${isNow ? `<button class="btn" data-act="read">I've got the idea</button><div class="hint">Hover the dotted words for a definition.</div>` : ""}`;
+  if (key === "explore") {
+    const t = p.tasks || {};
+    return `<p class="muted" style="margin-top:0">Open the X-ray and poke around. Each item ticks itself off when you do it.</p>
+      <div class="panel">${m.tasks.map(([k, label]) => `<div style="padding:5px 0;display:flex;gap:10px;align-items:center"><span style="width:18px;height:18px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;${t[k] ? "background:var(--model);color:#fff" : "border:1.5px solid var(--rule)"}">${t[k] ? "✓" : ""}</span>${esc(label)}</div>`).join("")}
+      <div style="margin-top:12px"><a class="btn" href="#/xray">Open the X-ray</a></div></div>`;
+  }
+  if (key === "guess" && m.big) {
+    const k = `guess:big`;
+    return `<p class="muted" style="margin-top:0">The original author got 74.6%. Your baselines average ${pct(luck() && luck().mean)} on 1M positions. What will 180M positions get?</p>
+      <div class="panel">${guessSlider(k, 0.65)}
+      <textarea data-draft="${k}:because" placeholder="Because..." style="min-height:64px;margin-top:10px">${esc(drafts[k + ":because"] || "")}</textarea>
+      <div style="margin-top:12px"><button class="btn" data-act="bigguess">Lock in my guess</button></div></div>`;
+  }
+  if (key === "guess") {
+    const miss = missing(m);
+    if (!isNow) return relevant(m).map(e => `<div>${esc(e.change)}: ${e.guess ? `${pct(e.guess.v)} (${pct(e.guess.lo, 0)} to ${pct(e.guess.hi, 0)})` : esc(e.prediction)}</div>`).join("");
+    const L = luck();
+    const opts = S.knobs[m.knob].options;
+    const rows = miss.map((o, i) => {
+      const k = `guess:${m.id}:${o}:${i}`;
+      const label = m.need === "baselines" ? `Baseline run ${doneBaselines().length + baselineRuns().filter(e => !done(e) && e.status !== "stopped").length + i + 1}` : opts[o].label;
+      return `<div class="guess"><div class="what">${esc(label)}</div>
+        ${guessSlider(k, L ? L.mean : 0.44)}
+        <textarea data-draft="${k}:because" placeholder="Because..." style="min-height:56px;margin-top:10px">${esc(drafts[k + ":because"] || "")}</textarea></div>`;
+    }).join("");
+    return `<p class="muted" style="margin-top:0;max-width:64ch">Drag the amber dot to your guess for the puzzle score. Then drag the small handles to set a range you're 80% sure about. A good range is as narrow as you can honestly make it.${L ? ` The gray line is your baseline average.` : ""}</p>
+      <div class="panel">${rows}
+      <div class="row" style="margin-top:12px"><button class="btn" data-act="enqueue">Lock in ${miss.length > 1 ? "these guesses" : "my guess"} and start ${miss.length > 1 ? `${miss.length} runs` : "the run"}</button>
+      <span class="hint" style="margin:0">About ${3 * miss.length} minutes. Runs go one after another.</span></div>
+      ${S.full.active ? `<div class="note">Tonight's big run is training right now. A lab run will slow it down. Waiting until morning is better.</div>` : ""}</div>`;
+  }
+  if (key === "run") return `<div id="live"></div>`;
+  if (key === "watch") return `<div id="bigwatch"></div>`;
+  if (key === "reveal") return revealBody(m, isNow);
+  if (key === "explain") return `<p class="prose" style="margin-top:0">${esc(m.explain)}</p>
+    <p class="muted small">Write it for a friend who has never trained a model. If you can't explain it simply, that tells you which part to revisit.</p>
+    <textarea data-draft="explain:${m.id}" placeholder="Start with the plainest sentence you can...">${esc(p.explanation || drafts["explain:" + m.id] || "")}</textarea>
+    <div style="margin-top:12px"><button class="btn" data-act="explain">${p.explanation ? "Update my explanation" : "Save to my journal"}</button></div>`;
+  return "";
+}
+
+function revealBody(m, isNow) {
+  const L = luck();
+  if (m.big) {
+    const f = S.full.log, g = prog("big").guess;
+    const actual = f.puzzles ? (f.puzzles.all ?? f.puzzles) : null;
+    return `<div class="panel">${numberLine([{ label: "180M positions", guess: g, actual }])}
+      <div style="margin-top:14px"><span class="stat"><div class="v">${pct(actual)}</div><div class="l">Puzzles solved</div></span><span class="stat"><div class="v">74.6%</div><div class="l">Original author</div></span></div>
+      <div id="bigbuckets" style="margin-top:14px"></div></div>
+      <div class="lookfor" style="margin-top:16px">${terms(m.lookfor)}</div>
+      ${isNow ? `<div style="margin-top:14px"><button class="btn" data-act="revealed">Continue to explain it</button></div>` : ""}`;
+  }
+  const rel = relevant(m);
+  const rows = rel.map(e => ({ label: m.need === "baselines" ? `Baseline #${e.id}` : e.change, guess: e.guess, actual: e.puzzles }));
+  const verdicts = m.need === "baselines" ? baselineVerdict() : rel.map(e => {
+    if (!L || L.n < 2) return `<div class="verdict"><b>${esc(e.change)}</b>: ${pct(e.puzzles)}. Finish the luck mission to know whether this is real.</div>`;
+    const eff = e.puzzles - L.mean, real = Math.abs(eff) > L.spread;
+    return `<div class="verdict"><b>${esc(e.change)}</b>: ${pts(eff)} points versus the baseline average. ${real ? "That's bigger than your luck range, so it's probably a real effect." : `That's inside your luck range of ${(100 * L.spread).toFixed(1)} points, so it might be luck.`}${e.guess ? ` You guessed ${pct(e.guess.v)} and were off by ${Math.abs(100 * (e.guess.v - e.puzzles)).toFixed(1)} points${e.puzzles >= e.guess.lo && e.puzzles <= e.guess.hi ? ", inside your range" : ", outside your range"}.` : ""}</div>`;
+  }).join("");
+  const extra = m.id === "data" ? `<div class="section"><h3>Score against data</h3><div id="scaling"></div></div>` : "";
+  return `<div class="panel">${numberLine(rows)}<div style="margin-top:10px">${verdicts}</div></div>
+    <div class="section"><h3>The loss curves</h3><div id="revealCurves"></div></div>
+    ${m.id !== "luck" ? `<div class="section"><h3>By puzzle difficulty</h3><div id="buckets"></div></div>` : ""}
+    ${extra}
+    ${m.id !== "luck" ? `<div class="section"><h3>Puzzles that changed</h3><div id="diffs" class="muted small">Counting...</div></div>` : ""}
+    <div class="lookfor" style="margin-top:28px">${terms(m.lookfor)}</div>
+    ${isNow ? `<div style="margin-top:16px"><button class="btn" data-act="revealed">Continue to explain it</button></div>` : ""}`;
+}
+
+function baselineVerdict() {
+  const L = luck(); if (!L) return "";
+  if (L.n < 2) return `<div class="verdict">One baseline so far. You need at least two to see a range.</div>`;
+  return `<div class="verdict">Your ${L.n} baselines span <b>${pct(L.lo)} to ${pct(L.hi)}</b>, a luck range of <b>${(100 * L.spread).toFixed(1)} points</b>. Any later experiment that moves the score by less than that is indistinguishable from a lucky seed.</div>`;
+}
+
+function wireMission(m) {
+  $$("[data-draft]").forEach(t => t.oninput = () => saveDraft(t.dataset.draft, t.value));
+  $$(".slider-wrap").forEach(el => wireSlider(el.dataset.key));
+  const act = (name, fn) => $$(`[data-act="${name}"]`).forEach(b => b.onclick = fn);
+  act("read", async () => { S.progress = await api("/api/progress", { mission: m.id, patch: { read: true } }); render(true); });
+  act("revealed", async () => { S.progress = await api("/api/progress", { mission: m.id, patch: { revealed: true } }); render(true); });
+  act("explain", async () => {
+    const v = (drafts["explain:" + m.id] || prog(m.id).explanation || "").trim(); if (v.length < 10) return;
+    S.progress = await api("/api/progress", { mission: m.id, patch: { explanation: v, explained_at: new Date().toISOString().slice(0, 16).replace("T", " ") } });
+    await refresh(); render(true);
+  });
+  act("bigguess", async () => {
+    const d = drafts["guess:big"];
+    S.progress = await api("/api/progress", { mission: "big", patch: { guess: { v: d.v, lo: d.lo, hi: d.hi }, because: drafts["guess:big:because"] || "" } });
+    render(true);
+  });
+  act("enqueue", async () => {
+    const items = missing(m).map((o, i) => {
+      const k = `guess:${m.id}:${o}:${i}`, d = drafts[k];
+      return { knob: m.knob, option: o, mission: m.id, guess: { v: d.v, lo: d.lo, hi: d.hi }, because: drafts[k + ":because"] || "" };
+    });
+    $$('[data-act="enqueue"]').forEach(b => b.disabled = true);
+    await api("/api/enqueue", { items });
+    await refresh(); render(true);
+  });
+  if ($("#revealCurves")) drawReveal(m);
+}
+
+function updateLive(m) {
+  const el = $("#live");
+  if (el) {
+    const rel = relevant(m);
+    const cur = rel.find(e => e.status === "running") || S.experiments.find(e => e.status === "running");
+    const waiting = rel.filter(e => e.status === "queued");
+    if (!cur) {
+      el.innerHTML = waiting.length ? `<div class="panel muted">Waiting for the run ahead of yours to finish.</div>` : `<div class="panel muted">Starting...</div>`;
+    } else {
+      const l = cur.log, total = cur.positions, fr = Math.min(1, l.positions / total);
+      const [w, d] = phasesFor(total);
+      let ph;
+      if (fr >= 1) ph = ["Scoring 10,000 puzzles", "Training is over. Now the model plays every puzzle one move at a time and has to find each move of the solution. One wrong move fails the puzzle."];
+      else if (l.positions < w) ph = ["Warming up", "The weights start as random noise, so the first gradients point in unreliable directions. The step size ramps up from zero so that early noise can't wreck the model."];
+      else if (l.positions < d) ph = ["Full speed", "The loss drops fast at first and then more slowly. Easy patterns like grabbing free material are learned first, and subtler ones take longer."];
+      else ph = ["Cooling down", "The step size shrinks toward zero so the weights settle into the bottom of the valley instead of bouncing around it. Watch for a small extra drop in the loss."];
+      const eta = l.pos_per_s ? Math.max(0, (total - l.positions) / l.pos_per_s) + 40 : null;
+      el.innerHTML = `<div class="panel">
+        <div class="live-head"><h2 style="margin:0">${esc(cur.change)}</h2><span class="muted small">${eta != null ? `about ${Math.ceil(eta / 60)} min left` : ""}</span></div>
+        <div class="bar"><i style="width:${(100 * fr).toFixed(1)}%"></i></div>
+        <div class="muted small">${(l.positions / 1e6).toFixed(2)}M of ${(total / 1e6).toFixed(2)}M positions</div>
+        <div class="phase"><div id="liveChart"></div><div class="phase-note"><b>${ph[0]}</b>${ph[1]}</div></div>
+        ${waiting.length ? `<div style="margin-top:14px"><h3>Up next</h3>${waiting.map(e => `<div class="queue-item"><span>${esc(e.change)}</span><span class="muted">queued</span></div>`).join("")}</div>` : ""}
+      </div>`;
+      const base = baselineCurve(l.curve.length && total === S.default_positions ? Math.floor(total / 1024 / 25) : -1);
+      lossChart($("#liveChart"), [
+        { name: "This run", color: C.model, points: l.curve },
+        ...(base && cur.knob !== "baseline" ? [{ name: "Baseline average", color: C.base, dash: true, points: base }] : []),
+      ], { xMax: total, phases: [w, d] });
+    }
+  }
+  const bw = $("#bigwatch");
+  if (bw) {
+    const f = S.full;
+    const stageText = { download: "Downloading the 22.5 GB Lichess dump.", prep: "Turning the dump into 180M training positions.", training: "Training.", done: "Done.", waiting: "Waiting to start." }[f.stage];
+    const l = f.log, fr = l.total ? l.positions / l.total : 0;
+    bw.innerHTML = `<div class="panel"><div class="live-head"><h2 style="margin:0">${stageText}</h2><span class="muted small">${f.stage === "training" && l.pos_per_s ? `about ${((l.total - l.positions) / l.pos_per_s / 3600).toFixed(1)} h left` : ""}</span></div>
+      ${f.stage === "download" ? `<div class="bar"><i style="width:${(100 * f.download_bytes / f.download_total).toFixed(1)}%"></i></div>` : ""}
+      ${f.stage === "training" ? `<div class="bar"><i style="width:${(100 * fr).toFixed(1)}%"></i></div><div class="muted small">${(l.positions / 1e6).toFixed(1)}M of ${(l.total / 1e6).toFixed(0)}M positions</div>` : ""}
+      <div class="grid2" style="margin-top:16px"><div><h3>Loss</h3><div id="bigLoss"></div></div><div><h3>Puzzles solved so far</h3><div id="bigPuzzles"></div></div></div>
+      <p class="muted small" style="margin-bottom:0">The page updates itself. Closing it doesn't stop the run.</p></div>`;
+    if (l.curve.length) lossChart($("#bigLoss"), [{ name: "Big run", color: C.model, points: l.curve }], { xMax: l.total, phases: phasesFor(l.total), height: 200 });
+    else $("#bigLoss").innerHTML = `<div class="muted small">Starts once training begins.</div>`;
+    const pc = l.puzzle_curve.map(([s, v]) => [s * 1024, v]);
+    if (pc.length) puzzleCurve($("#bigPuzzles"), pc, l.total, prog("big").guess);
+    else $("#bigPuzzles").innerHTML = `<div class="muted small">First score after 25.6M positions.</div>`;
+  }
+}
+
+function puzzleCurve(el, points, xMax, guess) {
+  const W = Math.max(300, el.clientWidth || 400), H = 200, m = { l: 40, r: 12, t: 10, b: 28 };
+  const X = x => m.l + x / xMax * (W - m.l - m.r), Y = y => m.t + (1 - y / 0.8) * (H - m.t - m.b);
+  let g = "";
+  for (let t = 0; t <= 0.8; t += 0.2) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--rule)" stroke-width=".6"/><text x="${m.l - 6}" y="${Y(t) + 4}" text-anchor="end">${Math.round(t * 100)}%</text>`;
+  g += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(0.746)}" y2="${Y(0.746)}" stroke="var(--ink)" stroke-dasharray="2 3"/><text x="${W - m.r}" y="${Y(0.746) - 5}" text-anchor="end">original 74.6%</text>`;
+  if (guess) g += `<rect x="${m.l}" y="${Y(guess.hi)}" width="${W - m.l - m.r}" height="${Y(guess.lo) - Y(guess.hi)}" fill="var(--you-soft)"/><line x1="${m.l}" x2="${W - m.r}" y1="${Y(guess.v)}" y2="${Y(guess.v)}" stroke="var(--you)" stroke-width="1.5"/>`;
+  g += `<path d="${points.map((p, i) => `${i ? "L" : "M"}${X(p[0])},${Y(p[1])}`).join("")}" fill="none" stroke="var(--model)" stroke-width="2"/>`;
+  points.forEach(p => g += `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="4" fill="var(--model)" stroke="var(--paper-2)" stroke-width="2"><title>${(p[0] / 1e6).toFixed(0)}M positions: ${pct(p[1])}</title></circle>`);
+  g += `<text x="${m.l}" y="${H - 8}">0</text><text x="${W - m.r}" y="${H - 8}" text-anchor="end">${(xMax / 1e6).toFixed(0)}M</text>`;
+  el.innerHTML = `<svg width="${W}" height="${H}">${g}</svg><div class="legend"><span><i style="border-color:var(--model)"></i>Puzzles solved</span>${guess ? `<span><i style="border-color:var(--you)"></i>Your guess</span>` : ""}</div>`;
+}
+
+async function drawReveal(m) {
+  const rel = relevant(m).filter(done);
+  const colors = [C.model, C.model2];
+  const base = baselineCurve(Math.floor(S.default_positions / 1024 / 25));
+  const series = m.need === "baselines"
+    ? rel.map((e, i) => ({ name: `Baseline #${e.id}`, color: ["#2449e0", "#00a888", "#6a4ce2", "#8a959f"][i % 4], points: e.log.curve }))
+    : [...rel.map((e, i) => ({ name: e.change, color: colors[i], points: e.log.curve })), ...(base ? [{ name: "Baseline average", color: C.base, dash: true, points: base }] : [])];
+  lossChart($("#revealCurves"), series, { caption: "Loss against positions seen" });
+  if ($("#buckets")) $("#buckets").innerHTML = bucketBars(rel, colors);
+  if ($("#scaling")) scalingChart($("#scaling"));
+  if ($("#diffs")) {
+    const b = doneBaselines()[0];
+    if (!b) { $("#diffs").textContent = "Run a baseline first."; return; }
+    const parts = await Promise.all(rel.map(async e => {
+      const [a, z] = await Promise.all([api(`/api/puzzles?run=${e.run}&compare=${b.run}&filter=only_a`), api(`/api/puzzles?run=${e.run}&compare=${b.run}&filter=only_b`)]);
+      return `<div style="padding:6px 0"><b style="color:var(--ink)">${esc(e.change)}</b> solved <b style="color:var(--ink)">${a.total}</b> puzzles that baseline #${b.id} missed, and missed <b style="color:var(--ink)">${z.total}</b> that it solved.
+        <a href="#/xray?run=${e.run}&compare=${b.run}&filter=only_a">See the ${a.total}</a> · <a href="#/xray?run=${e.run}&compare=${b.run}&filter=only_b">See the ${z.total}</a></div>`;
+    }));
+    $("#diffs").innerHTML = parts.join("") + `<div class="muted small" style="margin-top:6px">Even two baselines disagree on hundreds of puzzles. What matters is whether one side of the trade is much bigger.</div>`;
+  }
+}
+
+function bucketBars(rel, colors) {
+  const keys = ["400-799", "800-1199", "1200-1599", "1600-1999", "2000-2399", "2400-2799"];
+  const bs = doneBaselines().filter(e => e.log.puzzles && typeof e.log.puzzles === "object");
+  const avg = k => bs.length ? bs.reduce((a, e) => a + e.log.puzzles[k], 0) / bs.length : null;
+  const series = [...(bs.length ? [{ name: "Baseline average", color: C.base, get: avg }] : []), ...rel.filter(e => typeof e.log.puzzles === "object").map((e, i) => ({ name: e.change, color: colors[i], get: k => e.log.puzzles[k] }))];
+  const W = 640, H = 200, m = { l: 36, r: 8, t: 10, b: 30 }, gw = (W - m.l - m.r) / keys.length, bw = Math.min(18, (gw - 16) / series.length - 2);
+  const Y = v => m.t + (1 - v) * (H - m.t - m.b);
+  let g = "";
+  for (let t = 0; t <= 1; t += 0.25) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--rule)" stroke-width=".6"/><text x="${m.l - 6}" y="${Y(t) + 4}" text-anchor="end">${t * 100}%</text>`;
+  keys.forEach((k, i) => {
+    const x0 = m.l + i * gw + (gw - series.length * (bw + 2)) / 2;
+    series.forEach((s, j) => { const v = s.get(k); if (v == null) return; const x = x0 + j * (bw + 2); g += `<path d="M${x},${Y(0)} V${Y(v) + 3} q0,-3 3,-3 h${bw - 6} q3,0 3,3 V${Y(0)}z" fill="${s.color}"><title>${esc(s.name)}, rated ${k}: ${pct(v)}</title></path>`; });
+    g += `<text x="${m.l + i * gw + gw / 2}" y="${H - 10}" text-anchor="middle">${k.replace("-", "–")}</text>`;
+  });
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px">${g}</svg><div class="legend">${series.map(s => `<span><i class="box" style="background:${s.color}"></i>${esc(s.name)}</span>`).join("")}<span>Puzzles solved, by puzzle rating</span></div>`;
+}
+
+function scalingChart(el) {
+  const pts_ = [];
+  S.experiments.filter(done).forEach(e => { if (e.knob === "baseline" || e.knob === "data") pts_.push({ x: e.positions, y: e.puzzles, label: e.change }); });
+  const big = S.full.log; const bigScore = big.done && big.puzzles ? (big.puzzles.all ?? big.puzzles) : null;
+  if (bigScore != null) pts_.push({ x: big.total, y: bigScore, label: "Big run" });
+  if (!pts_.length) { el.innerHTML = `<div class="muted small">No points yet.</div>`; return; }
+  const W = 640, H = 240, m = { l: 40, r: 16, t: 10, b: 30 };
+  const lx = Math.log2(2.5e5), hx = Math.log2(Math.max(4.2e6, ...pts_.map(p => p.x)) * 1.3);
+  const X = x => m.l + (Math.log2(x) - lx) / (hx - lx) * (W - m.l - m.r), Y = y => m.t + (1 - y / 0.8) * (H - m.t - m.b);
+  let g = "";
+  for (let t = 0; t <= 0.8; t += 0.2) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--rule)" stroke-width=".6"/><text x="${m.l - 6}" y="${Y(t) + 4}" text-anchor="end">${Math.round(t * 100)}%</text>`;
+  for (let x = 2.56e5; x <= 2 ** hx; x *= 4) g += `<text x="${X(x)}" y="${H - 10}" text-anchor="middle">${x >= 1e6 ? (x / 1e6).toFixed(x < 1e7 ? 1 : 0) + "M" : Math.round(x / 1e3) + "K"}</text>`;
+  pts_.forEach(p => g += `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="6" fill="var(--model)" stroke="var(--paper-2)" stroke-width="2"><title>${esc(p.label)}: ${(p.x / 1e6).toFixed(2)}M positions, ${pct(p.y)}</title></circle>`);
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px">${g}</svg><div class="legend"><span><i class="dot" style="background:var(--model)"></i>One run</span><span>Puzzles solved against training positions. Each axis step multiplies the data by 4.</span></div>`;
+}
+
+/* ============================================================ x-ray */
+const XR = { run: null, compare: null, filter: "all", band: null, list: [], i: 0, data: null, data2: null, tpl: null, mix: null, sq: null, layer: 0, mode: "attn", view: false, answer: false };
+const GLYPH = { P: "♟", N: "♞", B: "♝", R: "♜", Q: "♛", K: "♚" };
+const MV = ["", "P", "N", "B", "R", "Q", "K"];
+
+function parseFen(fen) {
+  const rows = fen.split(" ")[0].split("/"); const out = {};
+  rows.forEach((r, ri) => { let f = 0; for (const c of r) { if (/\d/.test(c)) f += +c; else { out[(7 - ri) * 8 + f] = c; f++; } } });
+  return out;
+}
+const sqName = s => "abcdefgh"[s % 8] + (Math.floor(s / 8) + 1);
+
+async function xrayView() {
+  const q = new URLSearchParams(location.hash.split("?")[1] || "");
+  const runs = S.runs.filter(r => r.done || r.name === "pawn1m_180m");
+  if (!runs.length) { $("#view").innerHTML = `<h1>Model X-ray</h1><p class="muted">No trained model yet. Run a baseline first.</p>`; return; }
+  const want = q.get("run") || XR.run || (runs.find(r => r.name === "abl_2m") || runs[runs.length - 1]).name;
+  const changed = want !== XR.run || (q.get("compare") || XR.compare || null) !== XR.compare || (q.get("filter") && q.get("filter") !== XR.filter);
+  XR.run = want; XR.compare = q.has("compare") ? q.get("compare") : XR.compare; XR.filter = q.get("filter") || XR.filter;
+  const label = r => { const e = S.experiments.find(x => x.run === r.name); return `${e ? `#${e.id} ${e.change}` : r.name === "abl_2m" ? "2M-position run" : r.name === "pawn1m_180m" ? "Big run (180M)" : r.name}${r.puzzles != null ? ` (${pct(r.puzzles)})` : ""}`; };
+  const fchips = [["all", "All"], ["solved", "It solves"], ["missed", "It misses"], ...(XR.compare ? [["only_a", "Only this one solves"], ["only_b", "Only the other solves"]] : [])];
+  const bands = [[null, "Any rating"], ["400-1200", "Easy"], ["1200-2000", "Medium"], ["2000-3000", "Hard"]];
+  $("#view").innerHTML = `
+    <div class="kicker">Model X-ray</div>
+    <h1>Look inside the model on a real puzzle</h1>
+    <div class="xr-controls">
+      <label>Model<select id="xrRun">${runs.map(r => `<option value="${r.name}" ${r.name === XR.run ? "selected" : ""}>${esc(label(r))}</option>`).join("")}</select></label>
+      <label>Compare with<select id="xrCmp"><option value="">Nothing</option>${runs.filter(r => r.name !== XR.run).map(r => `<option value="${r.name}" ${r.name === XR.compare ? "selected" : ""}>${esc(label(r))}</option>`).join("")}</select></label>
+      <label>Show puzzles<div class="chips">${fchips.map(([k, l]) => `<button class="chip ${XR.filter === k ? "on" : ""}" data-filter="${k}">${l}</button>`).join("")}</div></label>
+      <label>Difficulty<div class="chips">${bands.map(([k, l]) => `<button class="chip ${XR.band === k ? "on" : ""}" data-band="${k ?? ""}">${l}</button>`).join("")}</div></label>
+    </div>
+    <div id="xrBody"><div class="muted">Loading...</div></div>`;
+  $("#xrRun").onchange = e => { XR.run = e.target.value; if (XR.compare === XR.run) XR.compare = null; navXr(); };
+  $("#xrCmp").onchange = e => { XR.compare = e.target.value || null; if (!XR.compare && XR.filter.startsWith("only")) XR.filter = "all"; navXr(); };
+  $$("[data-filter]").forEach(b => b.onclick = () => { XR.filter = b.dataset.filter; navXr(); });
+  $$("[data-band]").forEach(b => b.onclick = () => { XR.band = b.dataset.band || null; loadList(); xrayView(); });
+  if (changed || !XR.list.length) await loadList();
+  else await loadPuzzle();
+  markTask("meet", "opened");
+}
+function navXr() { location.hash = `#/xray?run=${XR.run}${XR.compare ? `&compare=${XR.compare}` : ""}&filter=${XR.filter}`; }
+async function loadList() {
+  const r = await api(`/api/puzzles?run=${XR.run}${XR.compare ? `&compare=${XR.compare}` : ""}&filter=${XR.filter}${XR.band ? `&band=${XR.band}` : ""}`);
+  XR.list = r.puzzles; XR.total = r.total; XR.i = 0;
+  const t = await api(`/api/templates?run=${XR.run}`); XR.tpl = t.templates;
+  await loadPuzzle();
+}
+async function loadPuzzle() {
+  const body = $("#xrBody"); if (!body) return;
+  if (!XR.list.length) { body.innerHTML = `<div class="panel muted">No puzzles match. Try another filter.</div>`; return; }
+  const p = XR.list[XR.i];
+  const enc = encodeURIComponent(p.fen);
+  const [d, d2, mix] = await Promise.all([
+    api(`/api/xray?run=${XR.run}&fen=${enc}`),
+    XR.compare ? api(`/api/xray?run=${XR.compare}&fen=${enc}`) : null,
+    api(`/api/mix?run=${XR.run}&fen=${enc}`)]);
+  XR.data = d; XR.data2 = d2; XR.mix = mix.mix;
+  XR.sq = d.moves[0] ? d.moves[0].from : null;
+  if (p.a === false) markTask("meet", "missed");
+  drawXr();
+}
+function drawXr() {
+  const p = XR.list[XR.i], d = XR.data, d2 = XR.data2;
+  const turn = d.black ? "Black" : "White";
+  const first = d.moves[0], sol = p.line[0];
+  const right = first && first.uci.slice(0, 4) === sol.slice(0, 4);
+  const runLabel = n => { const e = S.experiments.find(x => x.run === n); return e ? `#${e.id} ${e.change}` : n === "abl_2m" ? "2M-position run" : n; };
+  const mvList = (data, color) => `<div class="moves">${data.moves.map((m, i) => `<div class="mv" data-from="${m.from}"><span class="san">${esc(m.san)}</span><span class="track"><i style="width:${(100 * m.p).toFixed(1)}%;background:${color};opacity:${i ? 0.55 : 1}"></i></span><span class="pct">${pct(m.p, 0)}</span></div>`).join("")}</div>`;
+  const deadLayer = XR.mix && XR.mix[XR.layer] && XR.mix[XR.layer].every(v => Math.abs(v) < 0.01);
+  $("#xrBody").innerHTML = `
+    <div class="xr">
+      <div>
+        <div class="board-wrap" id="board"></div>
+        <div class="layer"><span>Layer</span><input type="range" min="0" max="${d.attn.length - 1}" value="${XR.layer}" id="layer" aria-label="Layer"><b id="layerN">${XR.layer + 1} of ${d.attn.length}</b></div>
+        <div class="board-tools">
+          <button class="toggle ${XR.mode === "attn" ? "on" : ""}" data-mode="attn">Where it looks</button>
+          <button class="toggle ${XR.mode === "gab" ? "on" : ""}" data-mode="gab" ${d.gab[0] === null ? "disabled" : ""}>Geometry push (GAB)</button>
+          <button class="toggle ${XR.view ? "on" : ""}" id="tView">Model's view</button>
+          <button class="toggle ${XR.answer ? "on" : ""}" id="tAns">Show the answer</button>
+        </div>
+        <p class="muted small" id="boardNote" style="margin-top:10px">${boardNote()}</p>
+      </div>
+      <div>
+        <div class="row" style="justify-content:space-between"><div><b>${turn} to move</b><span class="muted"> · rated ${p.rating}</span></div>
+          <div class="row" style="gap:6px"><button class="btn ghost" id="prev" aria-label="Previous puzzle">Previous</button><button class="btn ghost" id="next" aria-label="Next puzzle">Next</button></div></div>
+        <div class="muted small">Puzzle ${XR.i + 1} of ${XR.list.length}${XR.total > XR.list.length ? ` (sampled from ${XR.total})` : ""}. Arrow keys work too.</div>
+        <h3 style="margin-top:18px">${esc(runLabel(XR.run))} wants to play</h3>
+        ${mvList(d, C.model)}
+        <div class="small muted" style="margin-top:6px">It thinks ${turn} wins ${pct(d.win, 0)} of the time from here.</div>
+        ${d2 ? `<h3 style="margin-top:18px">${esc(runLabel(XR.compare))} wants to play</h3>${mvList(d2, C.model2)}` : ""}
+        <div class="answer">${XR.answer
+          ? `The solution starts with <b>${esc(sol)}</b>. ${right ? `<span class="tag yes">first choice matches</span>` : `<span class="tag no">first choice differs</span>`}<br><span class="muted small">Full line: ${p.line.join(" ")}. ${p.a === true ? "It solves the whole puzzle." : p.a === false ? "It fails the puzzle somewhere in the line." : ""}</span>`
+          : `<span class="muted">Try to find the best move yourself first. Then press “Show the answer”.</span>`}</div>
+      </div>
+    </div>
+    <div class="section">
+      <h2>The 16 geometry templates</h2>
+      ${XR.tpl ? `<p class="muted small" style="max-width:70ch;margin-top:0">Each mini board is one learned template, showing how strongly the selected square (${XR.sq != null ? sqName(XR.sq) : "none"}) is pushed to look at every other square. Blue means look more, red means look less. They're drawn from the mover's side, so the mover always plays up the board. The bar under each shows how much layer ${XR.layer + 1} uses it on this position. The three most-used have an outline.</p>
+      ${deadLayer ? `<div class="note">Layer ${XR.layer + 1} uses none of its templates, on any position. Its GAB is dead. Hover <span class="term" data-term="dead unit">dead unit</span> to find out why.</div>` : ""}
+      <div class="templates" id="tpls"></div>` : `<p class="muted">This model was trained without GAB, so it has no templates.</p>`}
+    </div>`;
+  drawBoard();
+  drawTemplates();
+  $("#layer").oninput = e => { XR.layer = +e.target.value; drawXr(); };
+  $$("[data-mode]").forEach(b => b.onclick = () => { XR.mode = b.dataset.mode; drawXr(); });
+  $("#tView").onclick = () => { XR.view = !XR.view; if (XR.view && XR.data.black) markTask("meet", "flipped"); drawXr(); };
+  $("#tAns").onclick = () => { XR.answer = !XR.answer; drawXr(); };
+  $("#prev").onclick = () => step(-1); $("#next").onclick = () => step(1);
+  $$(".mv").forEach(r => r.onclick = () => { XR.sq = +r.dataset.from; drawXr(); });
+}
+function boardNote() {
+  if (XR.sq == null) return "Click any square to see where it looks.";
+  const what = XR.mode === "attn" ? "where it pulls information from" : "how GAB pushes its attention";
+  return `Showing ${what} for <b>${sqName(XR.sq)}</b> in layer ${XR.layer + 1}. Click another square to change it.${XR.view ? " Model's view: the board as the model receives it. The side to move is always shown as white at the bottom." : ""}`;
+}
+function step(k) { if (!XR.list.length) return; XR.i = (XR.i + k + XR.list.length) % XR.list.length; XR.answer = false; loadPuzzle(); }
+document.addEventListener("keydown", ev => {
+  if (!location.hash.startsWith("#/xray") || ev.target.matches("input, textarea, select")) return;
+  if (ev.key === "ArrowRight") step(1); if (ev.key === "ArrowLeft") step(-1);
+});
+
+function drawBoard() {
+  const d = XR.data, p = XR.list[XR.i], N = 8, s = 64, pad = 18, W = N * s + pad;
+  const flip = XR.view && d.black;
+  const disp = sq => flip ? sq ^ 56 : sq;  // board square -> drawn position
+  const pos = sq => { const q = disp(sq); return [pad + (q % 8) * s, (7 - Math.floor(q / 8)) * s]; };
+  let pieces = {};
+  if (XR.view) d.model_view.forEach((id, m) => { if (id) pieces[m] = id <= 6 ? MV[id] : MV[id - 6].toLowerCase(); });
+  const boardPieces = parseFen(d.fen);
+  let g = "";
+  // heat row for the selected square
+  const row = XR.sq != null ? (XR.mode === "attn" ? d.attn[XR.layer][XR.sq] : (d.gab[XR.layer] || [])[XR.sq]) : null;
+  const mx = row ? Math.max(...row.map(Math.abs)) || 1 : 1;
+  for (let sq = 0; sq < 64; sq++) {
+    const [x, y] = pos(sq), light = (Math.floor(disp(sq) / 8) + disp(sq) % 8) % 2 === 1;
+    g += `<rect class="sq" data-sq="${sq}" x="${x}" y="${y}" width="${s}" height="${s}" fill="${light ? "var(--sq-light)" : "var(--sq-dark)"}"/>`;
+    if (row) {
+      const v = row[sq] / mx;
+      if (Math.abs(v) > 0.02) g += `<rect x="${x}" y="${y}" width="${s}" height="${s}" fill="${v > 0 ? "#2449e0" : "#d6453f"}" opacity="${(Math.abs(v) * 0.62).toFixed(3)}" pointer-events="none"/>`;
+    }
+  }
+  if (XR.sq != null) { const [x, y] = pos(XR.sq); g += `<rect x="${x + 2}" y="${y + 2}" width="${s - 4}" height="${s - 4}" fill="none" stroke="var(--you)" stroke-width="4" pointer-events="none"/>`; }
+  // pieces
+  for (let sq = 0; sq < 64; sq++) {
+    let c;
+    if (XR.view) c = pieces[d.black ? sq ^ 56 : sq];   // model frame square -> board square
+    else c = boardPieces[sq];
+    if (!c) continue;
+    const [x, y] = pos(sq), white = c === c.toUpperCase();
+    g += `<text class="piece" x="${x + s / 2}" y="${y + s * 0.8}" text-anchor="middle" style="font-size:${s * 0.82}px;fill:${white ? "#fbfcfd" : "#18222e"};stroke:${white ? "#18222e" : "#fbfcfd"};stroke-width:${white ? 1.6 : 0.8}px;paint-order:stroke">${GLYPH[c.toUpperCase()]}</text>`;
+  }
+  // arrows
+  const arrow = (from, to, color, w, op, dash) => {
+    const [x1, y1] = pos(from), [x2, y2] = pos(to); const ax = x1 + s / 2, ay = y1 + s / 2, bx = x2 + s / 2, by = y2 + s / 2;
+    const len = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / len, uy = (by - ay) / len, hl = 16 + w;
+    const ex = bx - ux * hl, ey = by - uy * hl;
+    return `<g opacity="${op}" pointer-events="none"><line x1="${ax}" y1="${ay}" x2="${ex}" y2="${ey}" stroke="${color}" stroke-width="${w}" stroke-linecap="round" ${dash ? 'stroke-dasharray="8 6"' : ""}/><path d="M${bx},${by} L${ex - uy * (w + 7)},${ey + ux * (w + 7)} L${ex + uy * (w + 7)},${ey - ux * (w + 7)}z" fill="${color}"/></g>`;
+  };
+  const sqOf = u => (u.charCodeAt(1) - 49) * 8 + (u.charCodeAt(0) - 97);
+  if (XR.data2) XR.data2.moves.slice(0, 3).forEach(m => { if (m.p > 0.03) g += arrow(m.from, m.to, "#00a888", 4 + 10 * m.p, 0.35 + 0.6 * m.p); });
+  d.moves.slice(0, 3).forEach(m => { if (m.p > 0.03) g += arrow(m.from, m.to, "#2449e0", 4 + 10 * m.p, 0.35 + 0.6 * m.p); });
+  if (XR.answer) { const u = p.line[0]; g += arrow(sqOf(u), sqOf(u.slice(2)), "#18222e", 5, 0.9, true); }
+  // coordinates
+  for (let i = 0; i < 8; i++) {
+    g += `<text x="${pad + i * s + s / 2}" y="${N * s + 14}" text-anchor="middle">${XR.view ? "abcdefgh"[i] : "abcdefgh"[i]}</text>`;
+    g += `<text x="${pad - 7}" y="${(7 - i) * s + s / 2 + 4}" text-anchor="middle">${i + 1}</text>`;
+  }
+  $("#board").innerHTML = `<svg class="board" viewBox="0 0 ${W} ${N * s + 20}" role="img" aria-label="Chess board">${g}</svg>`;
+  const svg = $("#board svg");
+  svg.onclick = ev => { const r = ev.target.closest(".sq"); if (!r) return; XR.sq = +r.dataset.sq; markTask("meet", "clicked"); drawXr(); };
+  svg.onmousemove = ev => {
+    const r = ev.target.closest(".sq"); if (!r || !row) { tipOff(); return; }
+    const sq = +r.dataset.sq;
+    tipAt(ev, XR.mode === "attn" ? `${sqName(XR.sq)} gives ${sqName(sq)} ${pct(row[sq])} of its attention` : `GAB pushes ${sqName(XR.sq)} toward ${sqName(sq)} by ${row[sq].toFixed(2)}`);
+  };
+  svg.onmouseleave = tipOff;
+}
+
+function drawTemplates() {
+  const el = $("#tpls"); if (!el || !XR.tpl) return;
+  const d = XR.data;
+  const msq = XR.sq == null ? null : (d.black ? XR.sq ^ 56 : XR.sq);  // templates live in the mover's frame
+  const mix = XR.mix ? XR.mix[XR.layer] : null;
+  const top = mix ? mix.map((v, i) => [Math.abs(v), i]).sort((a, b) => b[0] - a[0]).slice(0, 3).filter(x => x[0] > 0.01).map(x => x[1]) : [];
+  const mmax = mix ? Math.max(...mix.map(Math.abs), 1e-6) : 1;
+  el.innerHTML = XR.tpl.map((t, i) => {
+    let g = "";
+    const row = msq != null ? t[msq] : null;
+    const mx = row ? Math.max(...row.map(Math.abs)) || 1 : 1;
+    for (let q = 0; q < 64; q++) {
+      const x = (q % 8) * 10, y = (7 - Math.floor(q / 8)) * 10, light = (Math.floor(q / 8) + q % 8) % 2 === 1;
+      g += `<rect x="${x}" y="${y}" width="10" height="10" fill="${light ? "#e8ecef" : "#c9d2db"}"/>`;
+      if (row) { const v = row[q] / mx; if (Math.abs(v) > 0.05) g += `<rect x="${x}" y="${y}" width="10" height="10" fill="${v > 0 ? "#2449e0" : "#d6453f"}" opacity="${(Math.abs(v) * 0.85).toFixed(2)}"/>`; }
+    }
+    if (msq != null) g += `<rect x="${(msq % 8) * 10 + 1}" y="${(7 - Math.floor(msq / 8)) * 10 + 1}" width="8" height="8" fill="none" stroke="#e9a100" stroke-width="2"/>`;
+    const w = mix ? mix[i] / mmax : 0;
+    return `<div class="tpl ${top.includes(i) ? "top" : ""}"><svg viewBox="0 0 80 80">${g}</svg>
+      <div class="mixbar"><i style="left:${w >= 0 ? 50 : 50 + 50 * w}%;width:${Math.abs(50 * w)}%;background:${w >= 0 ? "#2449e0" : "#d6453f"}"></i></div>
+      <div class="cap"><span>T${i + 1}</span><span>${mix ? mix[i].toFixed(2) : ""}</span></div></div>`;
+  }).join("");
+}
+
+async function markTask(mission, task) {
+  const t = (prog(mission).tasks) || {};
+  if (t[task]) return;
+  S.progress = await api("/api/progress", { mission, patch: { tasks: { ...t, [task]: true } } });
+  renderRail();
+}
+
+/* ============================================================ intuition */
+function intuitionView() {
+  const gs = S.experiments.filter(e => done(e) && e.guess && e.guess.v != null).map(e => ({ label: `#${e.id} ${e.change}`, g: e.guess, a: e.puzzles }));
+  const big = prog("big").guess, f = S.full.log;
+  if (big && f.done && f.puzzles) gs.push({ label: "Big run", g: big, a: f.puzzles.all ?? f.puzzles });
+  const hits = gs.filter(x => x.a >= x.g.lo && x.a <= x.g.hi).length;
+  const errs = gs.map(x => Math.abs(x.g.v - x.a));
+  const half = Math.ceil(errs.length / 2);
+  const avg = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
+  const early = avg(errs.slice(0, half)), late = avg(errs.slice(half));
+  let chart = `<div class="panel muted">Your guesses show up here once your first guessed run finishes.</div>`;
+  if (gs.length) {
+    const W = 520, H = 420, m = { l: 46, r: 16, t: 14, b: 40 };
+    const all = gs.flatMap(x => [x.g.lo, x.g.hi, x.a]);
+    const lo = Math.max(0, Math.floor((Math.min(...all) - 0.03) * 10) / 10), hi = Math.min(1, Math.ceil((Math.max(...all) + 0.03) * 10) / 10);
+    const X = v => m.l + (v - lo) / (hi - lo) * (W - m.l - m.r), Y = v => m.t + (1 - (v - lo) / (hi - lo)) * (H - m.t - m.b);
+    let g = "";
+    for (let t = lo; t <= hi + 1e-9; t += 0.1) g += `<line x1="${X(t)}" x2="${X(t)}" y1="${m.t}" y2="${H - m.b}" stroke="var(--rule)" stroke-width=".6"/><line x1="${m.l}" x2="${W - m.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--rule)" stroke-width=".6"/><text x="${X(t)}" y="${H - m.b + 16}" text-anchor="middle">${Math.round(t * 100)}%</text><text x="${m.l - 8}" y="${Y(t) + 4}" text-anchor="end">${Math.round(t * 100)}%</text>`;
+    g += `<line x1="${X(lo)}" y1="${Y(lo)}" x2="${X(hi)}" y2="${Y(hi)}" stroke="var(--ink)" stroke-dasharray="4 4"/><text x="${X(hi) - 4}" y="${Y(hi) + 14}" text-anchor="end">perfect guess</text>`;
+    gs.forEach(x => {
+      const inR = x.a >= x.g.lo && x.a <= x.g.hi;
+      g += `<line x1="${X(x.g.lo)}" x2="${X(x.g.hi)}" y1="${Y(x.a)}" y2="${Y(x.a)}" stroke="var(--you)" stroke-width="3" stroke-linecap="round" opacity=".55"/>`;
+      g += `<circle cx="${X(x.g.v)}" cy="${Y(x.a)}" r="7" fill="${inR ? "var(--you)" : "var(--paper-2)"}" stroke="var(--you)" stroke-width="2.5"><title>${esc(x.label)}: guessed ${pct(x.g.v)}, got ${pct(x.a)}</title></circle>`;
+    });
+    g += `<text x="${(m.l + W - m.r) / 2}" y="${H - 6}" text-anchor="middle" style="fill:var(--ink)">Your guess</text><text transform="translate(12 ${(m.t + H - m.b) / 2}) rotate(-90)" text-anchor="middle" style="fill:var(--ink)">What happened</text>`;
+    chart = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px">${g}</svg>
+      <div class="legend"><span><i class="dot" style="background:var(--you)"></i>The result landed inside your range</span><span><i class="dot" style="border:2.5px solid var(--you);width:10px;height:10px"></i>It landed outside</span><span><i style="border-color:var(--you);border-top-width:3px"></i>Your range</span></div>`;
+  }
+  $("#view").innerHTML = `
+    <div class="kicker">Your intuition</div>
+    <h1>Are your guesses getting better?</h1>
+    <p class="prose muted">Every guess you lock in shows up here. Points near the diagonal are good guesses. The real skill is calibration: when you say you're 80% sure, you should be right about 4 times in 5.</p>
+    <div class="grid2" style="margin-top:24px;align-items:start">
+      <div>${chart}</div>
+      <div>
+        <div class="stat" style="display:block;margin-bottom:22px"><div class="v">${gs.length ? `${hits} of ${gs.length}` : "–"}</div><div class="l">Ranges that caught the result. Aim for about 80%.</div></div>
+        <div class="stat" style="display:block;margin-bottom:22px"><div class="v">${errs.length ? (100 * avg(errs)).toFixed(1) + " pts" : "–"}</div><div class="l">Average miss</div></div>
+        ${errs.length >= 4 ? `<div class="stat" style="display:block"><div class="v">${(100 * early).toFixed(1)} → ${(100 * late).toFixed(1)}</div><div class="l">Average miss, first half of your guesses against the second half</div></div>` : ""}
+        <p class="muted small" style="margin-top:18px">${gs.length && hits / gs.length < 0.6 ? "Most results land outside your ranges. You're overconfident, so widen your ranges." : gs.length >= 3 && hits === gs.length ? "Every result landed inside your range. Your ranges may be too wide to be useful, so try narrowing them." : ""}</p>
+      </div>
+    </div>`;
+}
+
+/* ============================================================ journal */
+let journalSig = "";
+function journalView(force) {
+  const sig = JSON.stringify([S.experiments.map(e => [e.id, e.status, e.notes]), S.progress]);
+  if (!force && (sig === journalSig || (document.activeElement && document.activeElement.matches("textarea")))) return;
+  journalSig = sig;
+  const ex = MISSIONS.filter(m => prog(m.id).explanation);
+  $("#view").innerHTML = `
+    <div class="kicker">Journal</div>
+    <h1>What you understand now, in your own words</h1>
+    <div class="section">${ex.length ? ex.map(m => `<div class="entry"><div class="meta">${esc(m.title)}${prog(m.id).explained_at ? `, ${esc(prog(m.id).explained_at)}` : ""}</div><blockquote>${esc(prog(m.id).explanation)}</blockquote></div>`).join("") : `<p class="muted">Your explanations collect here as you finish missions.</p>`}</div>
+    <div class="section"><h2>Every run</h2>
+      <table class="log"><thead><tr><th>Run</th><th>Change</th><th>Your guess</th><th>Result</th><th style="width:38%">Notes</th></tr></thead><tbody>
+      ${[...S.experiments].reverse().map(e => `<tr><td class="num">#${e.id}<div class="muted small">${esc(e.created.slice(5))}</div></td><td>${esc(e.change)}<div class="muted small">seed ${e.seed}</div></td>
+        <td>${e.guess ? `<span class="num">${pct(e.guess.v)}</span><div class="muted small">${pct(e.guess.lo, 0)} to ${pct(e.guess.hi, 0)}</div>` : ""}${e.prediction ? `<div class="muted small">${esc(e.prediction)}</div>` : ""}</td>
+        <td class="num">${e.status === "done" ? pct(e.puzzles) : e.status}</td>
+        <td><textarea data-note="${e.id}" placeholder="What happened?">${esc(e.notes)}</textarea></td></tr>`).join("")}
+      </tbody></table></div>`;
+  $$("[data-note]").forEach(t => t.onchange = () => api(`/api/experiments/${t.dataset.note}`, { notes: t.value }));
+}
+
+/* ============================================================ routing */
+let lastRoute = "";
+function render(force) {
+  if (!S) return;
+  renderRail();
+  const route = location.hash.slice(2) || "";
+  const base = route.split("?")[0];
+  const changed = route !== lastRoute; lastRoute = route;
+  if (base.startsWith("m/")) {
+    const m = MISSIONS.find(x => x.id === base.slice(2)) || MISSIONS[0];
+    missionView(m, force || changed);
+  } else if (base === "xray") { if (changed) xrayView(); }
+  else if (base === "intuition") { if (changed || force) intuitionView(); }
+  else if (base === "journal") journalView(force || changed);
+  else { location.hash = `#/m/${(nextMission() || MISSIONS[0]).id}`; }
+  if (changed) window.scrollTo(0, 0);
+}
+async function refresh() { S = await api("/api/state"); }
+window.addEventListener("hashchange", () => render(true));
+(async () => { await refresh(); render(true); setInterval(async () => { await refresh(); render(false); }, 2500); })();
+</script>
+</body>
+</html>

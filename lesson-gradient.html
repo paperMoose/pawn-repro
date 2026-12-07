@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Walking downhill blindfolded: a Pawn lab lesson</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --paper: #eef1ee; --paper-2: #f7f8f6; --ink: #18222e; --ink-2: #56626e; --ink-3: #8a959f; --rule: #cdd5d9;
+  --you: #e9a100; --you-ink: #8a5a00; --up: #d6453f; --down: #2449e0;
+  --serif: "IBM Plex Serif", Georgia, serif; --sans: "IBM Plex Sans", -apple-system, system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.55 var(--sans); }
+a { color: var(--down); text-underline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--down); outline-offset: 2px; }
+.layout { display: grid; grid-template-columns: minmax(340px, 470px) 1fr; gap: 0; }
+.text { padding: 56px 40px 30vh 56px; }
+.stage { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; padding: 28px 36px 24px 12px; }
+.back { font-size: 13.5px; color: var(--ink-2); text-decoration: none; }
+h1 { font-family: var(--serif); font-weight: 500; font-size: 40px; line-height: 1.12; letter-spacing: -0.015em; margin: 18px 0 14px; }
+.lead { font-family: var(--serif); font-size: 19px; line-height: 1.6; color: var(--ink-2); margin: 0 0 12px; }
+.chapter { min-height: 78vh; padding-top: 18vh; opacity: 0.32; transition: opacity .35s; }
+.chapter.on { opacity: 1; }
+.chapter:first-of-type { padding-top: 10vh; }
+.chapter h2 { font-family: var(--serif); font-weight: 500; font-size: 26px; line-height: 1.2; margin: 0 0 14px; }
+.chapter .n { font-size: 13px; color: var(--ink-3); margin-bottom: 4px; }
+.chapter p { font-family: var(--serif); font-size: 17.5px; line-height: 1.72; margin: 0 0 14px; }
+.chapter p.small { font-family: var(--sans); font-size: 14px; color: var(--ink-2); }
+.you { color: var(--you-ink); font-weight: 500; }
+.upc { color: var(--up); font-weight: 500; }
+.downc { color: var(--down); font-weight: 500; }
+.formula { font-family: var(--sans); font-size: 16px; background: var(--paper-2); border: 1px solid var(--rule); border-radius: 8px; padding: 12px 14px; margin: 6px 0 16px; }
+canvas { width: 100%; flex: 1; min-height: 0; display: block; cursor: grab; touch-action: none; }
+canvas:active { cursor: grabbing; }
+.hud { display: grid; grid-template-columns: 1fr auto; gap: 18px; align-items: end; border-top: 1px solid var(--rule); padding-top: 14px; }
+.readout { font-size: 14.5px; line-height: 1.75; font-variant-numeric: tabular-nums; }
+.readout .lbl { color: var(--ink-2); display: inline-block; min-width: 124px; }
+.controls { display: flex; flex-direction: column; gap: 10px; min-width: 300px; }
+.ctl { display: grid; grid-template-columns: 112px 1fr 56px; gap: 10px; align-items: center; font-size: 13.5px; }
+.ctl input[type=range] { width: 100%; accent-color: var(--ink); }
+.ctl output { text-align: right; font-variant-numeric: tabular-nums; }
+.btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn { padding: 7px 13px; border-radius: 7px; border: 1px solid var(--rule); background: var(--paper-2); color: var(--ink); font: 500 13.5px var(--sans); cursor: pointer; }
+.btn:hover { border-color: var(--ink-2); }
+.btn.primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.btn.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.hidden { display: none !important; }
+.hint { position: absolute; font-size: 12.5px; color: var(--ink-3); }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12.5px; color: var(--ink-2); margin: 0 0 8px; min-height: 19px; }
+.legend i { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 6px; border-radius: 2px; }
+.legend i.dot { width: 10px; height: 10px; border-radius: 50%; }
+.msg { font-size: 13.5px; color: var(--up); min-height: 20px; }
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; }
+  .stage { position: sticky; top: 0; height: 62vh; padding: 10px; background: var(--paper); z-index: 2; border-bottom: 1px solid var(--rule); }
+  .text { padding: 24px 20px 40vh; }
+  .hud { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { .chapter { transition: none; } }
+</style>
+</head>
+<body>
+<div class="layout">
+<div class="text">
+  <a class="back" href="/#/m/lr">Back to Pawn lab</a>
+  <h1>Why does the gradient point uphill?</h1>
+  <p class="lead">Training a model is walking downhill, blindfolded, on a landscape you can't see. This page lets you walk it. Scroll, and the scene on the right changes with each step.</p>
+
+  <section class="chapter" data-ch="landscape">
+    <div class="n">1 of 8</div>
+    <h2>The loss is a landscape</h2>
+    <p>Pretend Pawn had only two numbers inside it instead of 945,000. Call them w₁ and w₂.</p>
+    <p>Every setting of those two numbers is a different model, and every model has a <b>loss</b>: how wrong its guesses are on a batch of chess positions. So each point on the floor is a setting of the two numbers, and the height of the ground above it is the loss you'd get.</p>
+    <p>Low ground is a good model. High ground is a bad one. Training means finding low ground.</p>
+    <p class="small">You're the <span class="you">amber ball</span>. Turn the two dials under the picture to walk around. Drag the landscape to spin it.</p>
+  </section>
+
+  <section class="chapter" data-ch="fog">
+    <div class="n">2 of 8</div>
+    <h2>You can't see it</h2>
+    <p>Here's the catch. With 945,000 numbers, the landscape has 945,000 directions. Nobody can draw that.</p>
+    <p>You also can't measure the loss everywhere and pick the lowest point. There are more possible settings than atoms in the universe, and each measurement means running the model on real positions.</p>
+    <p>All you can do is measure the ground right under your feet. That's what the fog shows. Training is walking downhill blindfolded.</p>
+  </section>
+
+  <section class="chapter" data-ch="nudge">
+    <div class="n">3 of 8</div>
+    <h2>Feel the slope with your foot</h2>
+    <p>Blindfolded, how do you find out which way is down? You test with your foot.</p>
+    <p>Nudge w₁ up by a tiny amount and measure how much the loss changes. Divide the change by the size of the nudge, and that's the <b>slope along w₁</b>. Do the same for w₂.</p>
+    <p class="small">Press the two nudge buttons under the picture.</p>
+    <p>Write the two slopes side by side and you have the <b>gradient</b>:</p>
+    <div class="formula">gradient = ( slope along w₁ , slope along w₂ )</div>
+    <p>Drawn on the floor, the two slopes are the dashed arrows: go this far along w₁, then this far along w₂. The solid <span class="upc">red arrow</span> is where you end up. That's the gradient.</p>
+  </section>
+
+  <section class="chapter" data-ch="ring">
+    <div class="n">4 of 8</div>
+    <h2>Why it points uphill</h2>
+    <p>Each slope answers one question: <i>if I increase this number, how much does the loss go up?</i></p>
+    <p>A positive slope means increasing that number goes uphill. A negative slope means increasing it goes <i>downhill</i>, so for that number the uphill way is to decrease it. The gradient holds each number's uphill way, sized by how steep it is. Combined, they give the single steepest way up.</p>
+    <p>Don't take that on trust. The ring around the ball tests 16 directions by actually stepping a little way in each one. <span class="upc">Red</span> means that step went up, <span class="downc">blue</span> means it went down.</p>
+    <p>The red arrow always lands on the reddest direction. Move the ball anywhere and check. It's not luck. It's what the gradient is.</p>
+  </section>
+
+  <section class="chapter" data-ch="step">
+    <div class="n">5 of 8</div>
+    <h2>So step the other way</h2>
+    <p>If the gradient is the steepest way up, then minus the gradient is the steepest way down. That's the whole training rule:</p>
+    <div class="formula">new numbers = old numbers − step size × gradient</div>
+    <p>Press <b>Take one step</b> and watch the numbers under the picture. The <span class="downc">blue arrow</span> is the step you're about to take. It always points exactly opposite the red one.</p>
+    <p>Keep stepping. Each step recomputes the slope where you now stand, because the ground changes as you move.</p>
+  </section>
+
+  <section class="chapter" data-ch="lr">
+    <div class="n">6 of 8</div>
+    <h2>How big a step?</h2>
+    <p>The gradient gives the direction. The <b>step size</b>, also called the learning rate, decides how far to go. Try each one, then press <b>Walk 40 steps</b>.</p>
+    <p><b>Tiny</b> barely moves and runs out of steps long before the bottom. That's your run #2: a 10x smaller step scored 29.5% instead of 44%. It wasn't learning wrong. It just didn't get far.</p>
+    <p><b>Good</b> walks steadily into the valley.</p>
+    <p><b>Too big</b> overshoots. Look at the valley: it's narrow one way and long the other. A step big enough to make progress along the long way flies right across the narrow way, so the ball bounces from wall to wall and wastes most of its steps.</p>
+    <p><b>Way too big</b> lands a little higher on every bounce, until the walk flies off the landscape. In a real run, that's when the loss shoots up and turns into NaN.</p>
+  </section>
+
+  <section class="chapter" data-ch="batch">
+    <div class="n">7 of 8</div>
+    <h2>Batches make the ground shaky</h2>
+    <p>One more truth. The real loss is the average over all 180 million positions. Measuring the slope on all of them for every step would take forever.</p>
+    <p>So each step measures the slope on a <b>batch</b> of 1,024 positions instead. That's an estimate, a little off each time, like feeling the ground through a thick boot.</p>
+    <p>Slide the batch size down and walk again. With 1 position per step the arrow swings wildly and the walk staggers. With 1,024 the errors mostly cancel out and the path is nearly as clean as the true one.</p>
+    <p>That's the trade-off from before: bigger batches give steadier steps, but fewer of them from the same data.</p>
+  </section>
+
+  <section class="chapter" data-ch="pawn">
+    <div class="n">8 of 8</div>
+    <h2>Back to Pawn</h2>
+    <p>Everything on this page happens inside <code>train.py</code>, about 176,000 times tonight.</p>
+    <p>The real version differs in three ways. It has 945,000 dials instead of two, on a landscape nobody can picture. The slopes come from backpropagation, a calculus shortcut that gets all 945,000 at once instead of nudging each one. And the stepper is smarter: Muon and AdamW add momentum and even out step sizes across numbers.</p>
+    <p>Underneath, it's the rule you just used. Measure the slope where you stand. Step against it. Repeat.</p>
+    <p><a href="/#/m/lr">Back to mission 3: Step size</a></p>
+  </section>
+</div>
+
+<div class="stage">
+  <div class="legend" id="legend"></div>
+  <canvas id="c" aria-label="3D loss landscape. Use the dials below to move the ball." role="img"></canvas>
+  <div class="hud">
+    <div class="readout" id="readout"></div>
+    <div class="controls">
+      <div class="ctl" data-show="landscape fog nudge ring step lr batch pawn"><label for="w1">Dial w₁</label><input id="w1" type="range" min="-3" max="3" step="0.01"><output id="w1o"></output></div>
+      <div class="ctl" data-show="landscape fog nudge ring step lr batch pawn"><label for="w2">Dial w₂</label><input id="w2" type="range" min="-3" max="3" step="0.01"><output id="w2o"></output></div>
+      <div class="btns" data-show="nudge"><button class="btn" id="n1">Nudge w₁</button><button class="btn" id="n2">Nudge w₂</button></div>
+      <div class="ctl" data-show="lr batch step"><label for="lr">Step size</label><input id="lr" type="range" min="0" max="1000" step="1"><output id="lro"></output></div>
+      <div class="btns" data-show="lr"><button class="btn" data-lr="0.05">Tiny</button><button class="btn" data-lr="0.6">Good</button><button class="btn" data-lr="1.95">Too big</button><button class="btn" data-lr="2.15">Way too big</button></div>
+      <div class="ctl" data-show="batch"><label for="bs">Batch size</label><input id="bs" type="range" min="0" max="10" step="1"><output id="bso"></output></div>
+      <div class="btns" data-show="step lr batch pawn"><button class="btn primary" id="stepBtn">Take one step</button><button class="btn" id="walkBtn">Walk 40 steps</button><button class="btn" id="resetBtn">Start over</button></div>
+      <div class="msg" id="msg"></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<script>
+/* ---------------- the landscape ---------------- */
+// Long, narrow valley (cheap along w1, steep along w2) plus a hill to walk around.
+const f = (x, y) => 0.12 * (x - 1.2) ** 2 + 0.5 * (y - 0.4) ** 2 + 1.1 * Math.exp(-((x + 0.6) ** 2 + (y + 0.9) ** 2) / 0.6);
+const grad = (x, y) => {
+  const e = 1.1 * Math.exp(-((x + 0.6) ** 2 + (y + 0.9) ** 2) / 0.6);
+  return [0.24 * (x - 1.2) + e * (-2 * (x + 0.6) / 0.6), 1.0 * (y - 0.4) + e * (-2 * (y + 0.9) / 0.6)];
+};
+const R = 3, N = 60, ZS = 0.27;
+const START = [-2.6, 2.3];
+
+/* ---------------- state ---------------- */
+const st = {
+  ch: "landscape", p: [...START], trail: [[...START]], lr: 0.6, batch: 1024, yaw: -0.62, pitch: 0.95, rise: 0, zoom: 1, focus: [0, 0],
+  nudge: null, lastNudge: null, slopes: { 1: null, 2: null }, walking: false, dead: false, noisyG: null,
+};
+const showsGrad = () => ["nudge", "ring", "step", "lr", "batch", "pawn"].includes(st.ch) && (st.ch !== "nudge" || (st.slopes[1] != null && st.slopes[2] != null));
+const showsStep = () => ["step", "lr", "batch", "pawn"].includes(st.ch);
+
+/* ---------------- canvas + camera ---------------- */
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+let W, H, DPR;
+function resize() {
+  DPR = window.devicePixelRatio || 1;
+  const r = cv.getBoundingClientRect();
+  W = r.width; H = r.height;
+  cv.width = W * DPR; cv.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  draw();
+}
+function proj(x, y, z) {
+  x -= st.focus[0]; y -= st.focus[1];
+  const c = Math.cos(st.yaw), s = Math.sin(st.yaw);
+  const xr = x * c - y * s, yr = x * s + y * c;
+  const cp = Math.cos(st.pitch), sp = Math.sin(st.pitch);
+  const depth = yr * cp - z * sp, up = yr * sp + z * cp;
+  const D = 16, k = D / (D + depth), sc = Math.min(W, H * 1.2) / 9.6 * st.zoom;
+  return [W / 2 + xr * sc * k, H * 0.6 - up * sc * k, depth];
+}
+const zAt = (x, y) => f(x, y) * ZS * st.rise;
+
+/* ---------------- colors ---------------- */
+const LOW = [27, 52, 86], HIGH = [236, 240, 236];
+const FMAX = 7.9;
+function surfColor(fz, shade, alpha) {
+  const t = Math.min(1, Math.sqrt(fz / FMAX));
+  const band = Math.floor(fz / 0.3) % 2 ? 0.03 : 0;
+  const c = LOW.map((lo, i) => lo + (HIGH[i] - lo) * t);
+  const k = shade * (1 - band);
+  return `rgba(${(c[0] * k) | 0},${(c[1] * k) | 0},${(c[2] * k) | 0},${alpha})`;
+}
+
+/* ---------------- drawing ---------------- */
+function draw() {
+  if (!W) return;
+  ctx.clearRect(0, 0, W, H);
+  const step = 2 * R / N, quads = [];
+  const fog = st.ch === "fog" || st.ch === "nudge";
+  const L = [-0.45, 0.35, 0.82];
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    const x0 = -R + i * step, y0 = -R + j * step, x1 = x0 + step, y1 = y0 + step;
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, fz = f(cx, cy);
+    const pts = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => proj(x, y, zAt(x, y)));
+    const depth = (pts[0][2] + pts[1][2] + pts[2][2] + pts[3][2]) / 4;
+    const [gx, gy] = grad(cx, cy);
+    const n = [-gx * ZS * st.rise, -gy * ZS * st.rise, 1], nl = Math.hypot(...n);
+    const shade = 0.62 + 0.38 * Math.max(0, (n[0] * L[0] + n[1] * L[1] + n[2] * L[2]) / nl);
+    let alpha = 1;
+    if (fog) { const d2 = (cx - st.p[0]) ** 2 + (cy - st.p[1]) ** 2; alpha = Math.max(0.05, Math.exp(-d2 / 0.55)); }
+    quads.push({ pts, depth, col: surfColor(fz, shade, alpha) });
+  }
+  quads.sort((a, b) => b.depth - a.depth);
+  for (const q of quads) {
+    ctx.beginPath(); ctx.moveTo(q.pts[0][0], q.pts[0][1]);
+    for (let k = 1; k < 4; k++) ctx.lineTo(q.pts[k][0], q.pts[k][1]);
+    ctx.closePath(); ctx.fillStyle = q.col; ctx.fill();
+    if (!fog) { ctx.strokeStyle = q.col; ctx.lineWidth = 0.6; ctx.stroke(); }
+  }
+  // trail
+  if (st.trail.length > 1 && showsStep()) {
+    ctx.beginPath();
+    st.trail.forEach(([x, y], i) => { const q = proj(x, y, zAt(x, y) + 0.03); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); });
+    ctx.strokeStyle = "rgba(233,161,0,.9)"; ctx.lineWidth = 2.2; ctx.lineJoin = "round"; ctx.stroke();
+    st.trail.forEach(([x, y]) => { const q = proj(x, y, zAt(x, y) + 0.03); ctx.beginPath(); ctx.arc(q[0], q[1], 2.6, 0, 7); ctx.fillStyle = "#e9a100"; ctx.fill(); });
+  }
+  const [px, py] = st.p;
+  // probe ring
+  if (st.ch === "ring") {
+    const f0 = f(px, py), probes = [];
+    for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, u = [Math.cos(a), Math.sin(a)]; probes.push({ a, u, d: f(px + 0.35 * u[0], py + 0.35 * u[1]) - f0 }); }
+    const mx = Math.max(...probes.map(p => Math.abs(p.d)));
+    probes.forEach(p => {
+      const t = p.d / mx, col = t > 0 ? `rgba(214,69,63,${0.25 + 0.75 * t})` : `rgba(36,73,224,${0.25 + 0.75 * -t})`;
+      surfArrow(px, py, p.u, 0.5, col, 2, 6);
+    });
+  }
+  // nudge components
+  if (st.ch === "nudge") {
+    const [gx, gy] = grad(px, py), k = 1.6 / Math.max(1, Math.hypot(gx, gy));
+    const s1 = st.slopes[1], s2 = st.slopes[2];
+    if (s1 != null && Math.abs(s1) > 1e-3) surfArrow(px, py, [Math.sign(s1), 0], Math.abs(s1) * k, "rgba(214,69,63,.7)", 3, 10, true, true);
+    if (s2 != null && Math.abs(s2) > 1e-3) { const bx = px + (s1 ?? 0) * k; surfArrow(bx, py, [0, Math.sign(s2)], Math.abs(s2) * k, "rgba(214,69,63,.7)", 3, 10, true, true); }
+    if (s1 != null && s2 != null) { const gl = Math.hypot(s1, s2); surfArrow(px, py, [s1 / gl, s2 / gl], gl * k, "#d6453f", 4.5, 14, false, true); }
+    if (st.nudge) { const q0 = proj(px, py, zAt(px, py)); const [nx, ny] = st.nudge; const q1 = proj(nx, ny, zAt(nx, ny)); ctx.beginPath(); ctx.arc(q1[0], q1[1], 6, 0, 7); ctx.strokeStyle = "#e9a100"; ctx.lineWidth = 2; ctx.stroke(); }
+  }
+  // gradient (uphill) and step (downhill)
+  if (showsGrad() && !st.dead && st.ch !== "nudge") {
+    const g = st.noisyG || grad(px, py), gl = Math.hypot(...g);
+    if (gl > 1e-4) {
+      surfArrow(px, py, [g[0] / gl, g[1] / gl], Math.min(1.9, 0.25 + gl * 0.75), "#d6453f", 4.5, 14, false, true);
+      if (showsStep()) {
+        const sx = -st.lr * g[0], sy = -st.lr * g[1], sl = Math.hypot(sx, sy);
+        if (sl > 1e-3) surfArrow(px, py, [sx / sl, sy / sl], Math.min(sl, 4.2), "#2449e0", 4.5, 14, false, true);
+      }
+    }
+  }
+  // ball
+  if (!st.dead) {
+    const b = proj(px, py, zAt(px, py) + 0.08);
+    ctx.beginPath(); ctx.arc(b[0], b[1], 9, 0, 7); ctx.fillStyle = "#e9a100"; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = "#fbfcfd"; ctx.stroke();
+  }
+  // axis labels
+  const a1 = proj(R + 0.35, -R, 0), a2 = proj(-R, R + 0.35, 0);
+  ctx.fillStyle = "#56626e"; ctx.font = "500 13px IBM Plex Sans, sans-serif"; ctx.textAlign = "center";
+  ctx.fillText("w₁ →", a1[0], a1[1] + 18); ctx.fillText("w₂ →", a2[0], a2[1] + 18);
+}
+
+// an arrow lying on the surface, from (x,y) along unit u for length len
+function surfArrow(x, y, u, len, col, w, head, dashed, outline) {
+  const pts = [];
+  const n = 14;
+  for (let i = 0; i <= n; i++) {
+    const t = len * i / n, qx = Math.max(-R, Math.min(R, x + u[0] * t)), qy = Math.max(-R, Math.min(R, y + u[1] * t));
+    pts.push(proj(qx, qy, zAt(qx, qy) + 0.06));
+  }
+  if (outline) { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.strokeStyle = "#fbfcfd"; ctx.lineWidth = w + 4; ctx.lineCap = "round"; ctx.stroke(); }
+  ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
+  ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = "round"; ctx.setLineDash(dashed ? [6, 5] : []); ctx.stroke(); ctx.setLineDash([]);
+  const a = pts[n], b = pts[n - 2], dx = a[0] - b[0], dy = a[1] - b[1], dl = Math.hypot(dx, dy) || 1;
+  const ux = dx / dl, uy = dy / dl;
+  ctx.beginPath(); ctx.moveTo(a[0] + ux * 3, a[1] + uy * 3);
+  ctx.lineTo(a[0] - ux * head - uy * head * 0.55, a[1] - uy * head + ux * head * 0.55);
+  ctx.lineTo(a[0] - ux * head + uy * head * 0.55, a[1] - uy * head - ux * head * 0.55);
+  ctx.closePath(); if (outline) { ctx.strokeStyle = "#fbfcfd"; ctx.lineWidth = 3; ctx.stroke(); } ctx.fillStyle = col; ctx.fill();
+}
+
+/* ---------------- readout ---------------- */
+const fmt = (v, d = 2) => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(d);
+const vec = (v, d = 2) => `(${fmt(v[0], d)}, ${fmt(v[1], d)})`;
+function readout() {
+  const [x, y] = st.p, g = st.noisyG || grad(x, y), lossV = f(x, y);
+  let h = `<div><span class="lbl">Where you are</span>w = (${x.toFixed(2)}, ${y.toFixed(2)})</div>
+           <div><span class="lbl">Loss here</span><b>${lossV.toFixed(3)}</b></div>`;
+  if (st.ch === "nudge") {
+    const s1 = st.slopes[1], s2 = st.slopes[2];
+    h += `<div><span class="lbl">Slope along w₁</span>${s1 == null ? '<span style="color:var(--ink-3)">press Nudge w₁</span>' : `<span class="upc">${fmt(s1)}</span>`}</div>
+          <div><span class="lbl">Slope along w₂</span>${s2 == null ? '<span style="color:var(--ink-3)">press Nudge w₂</span>' : `<span class="upc">${fmt(s2)}</span>`}</div>`;
+    if (st.lastNudge) h += `<div style="color:var(--ink-2);font-size:13px">${st.lastNudge}</div>`;
+    if (s1 != null && s2 != null) h += `<div><span class="lbl">Gradient</span><span class="upc">${vec([s1, s2])}</span> points uphill</div>`;
+  } else if (st.ch === "ring") {
+    const f0 = f(x, y); let best = null;
+    for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8, d = f(x + 0.35 * Math.cos(a), y + 0.35 * Math.sin(a)) - f0; if (!best || d > best.d) best = { a, d }; }
+    const ga = (Math.atan2(g[1], g[0]) * 180 / Math.PI + 360) % 360;
+    h += `<div><span class="lbl">Reddest of 16</span>${Math.round(best.a * 180 / Math.PI)}°, loss ${fmt(best.d, 3)}</div>
+          <div><span class="lbl">Gradient</span><span class="upc">${vec(g)}</span>, pointing at ${Math.round(ga)}°</div>`;
+  } else if (showsGrad()) {
+    const s = [-st.lr * g[0], -st.lr * g[1]];
+    h += `<div><span class="lbl">Gradient</span><span class="upc">${vec(g)}</span>${st.batch < 1024 && st.ch === "batch" ? ` (true: ${vec(grad(x, y))})` : ""}</div>`;
+    if (showsStep()) h += `<div><span class="lbl">Step</span>− ${st.lr.toFixed(2)} × <span class="upc">gradient</span> = <span class="downc">${vec(s)}</span></div>
+           <div><span class="lbl">Steps taken</span>${st.trail.length - 1}</div>`;
+  }
+  document.getElementById("readout").innerHTML = h;
+  const leg = [`<span><i class="dot" style="background:#e9a100"></i>You (the model's current numbers)</span>`];
+  if (showsGrad()) leg.push(`<span><i style="background:#d6453f"></i>Gradient: steepest way up</span>`);
+  if (showsStep()) leg.push(`<span><i style="background:#2449e0"></i>Your step: the opposite way</span>`);
+  if (st.ch === "ring") leg.push(`<span><i style="background:linear-gradient(90deg,#2449e0,#d6453f)"></i>16 test steps: blue went down, red went up</span>`);
+  leg.push(`<span><i style="background:linear-gradient(90deg,rgb(27,52,86),rgb(236,240,236))"></i>Low loss to high loss</span>`);
+  document.getElementById("legend").innerHTML = leg.join("");
+  syncDials();
+}
+function syncDials() {
+  const [x, y] = st.p;
+  document.getElementById("w1").value = x; document.getElementById("w2").value = y;
+  document.getElementById("w1o").textContent = x.toFixed(2); document.getElementById("w2o").textContent = y.toFixed(2);
+  document.getElementById("lro").textContent = st.lr.toFixed(2);
+  document.getElementById("bso").textContent = st.batch.toLocaleString();
+}
+const render = () => { draw(); readout(); };
+
+/* ---------------- interaction ---------------- */
+const lrToSlider = lr => Math.round(1000 * Math.log(lr / 0.01) / Math.log(250));
+const sliderToLr = v => 0.01 * Math.pow(250, v / 1000);
+document.getElementById("lr").value = lrToSlider(st.lr);
+const BATCHES = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024];
+document.getElementById("bs").value = 10;
+
+function move(x, y) { st.p = [x, y]; if (follows(st.ch)) st.focus = [x, y]; st.trail = [[x, y]]; st.slopes = { 1: null, 2: null }; st.lastNudge = null; st.noisyG = null; st.dead = false; msg(""); render(); }
+document.getElementById("w1").oninput = e => move(+e.target.value, st.p[1]);
+document.getElementById("w2").oninput = e => move(st.p[0], +e.target.value);
+document.getElementById("lr").oninput = e => { st.lr = sliderToLr(+e.target.value); render(); };
+document.querySelectorAll("[data-lr]").forEach(b => b.onclick = () => { st.lr = +b.dataset.lr; document.getElementById("lr").value = lrToSlider(st.lr); restart(); });
+document.getElementById("bs").oninput = e => { st.batch = BATCHES[+e.target.value]; st.noisyG = null; render(); };
+
+function nudge(which) {
+  const [x, y] = st.p, h = 0.01, f0 = f(x, y);
+  const q = which === 1 ? [x + h, y] : [x, y + h], f1 = f(...q), slope = (f1 - f0) / h;
+  st.slopes[which] = slope;
+  st.lastNudge = `Nudging w${which === 1 ? "₁" : "₂"} by +0.01 changed the loss from ${f0.toFixed(4)} to ${f1.toFixed(4)}: ${fmt(f1 - f0, 4)}, so the slope is ${fmt(slope)}.`;
+  const vis = which === 1 ? [x + 0.45, y] : [x, y + 0.45];
+  st.nudge = vis; render();
+  setTimeout(() => { st.nudge = null; render(); }, 700);
+}
+document.getElementById("n1").onclick = () => nudge(1);
+document.getElementById("n2").onclick = () => nudge(2);
+
+function noisy(g) {
+  if (st.ch !== "batch" || st.batch >= 1024) return g;
+  const s = 2.2 / Math.sqrt(st.batch), gauss = () => Math.sqrt(-2 * Math.log(Math.random() + 1e-12)) * Math.cos(2 * Math.PI * Math.random());
+  return [g[0] + s * gauss(), g[1] + s * gauss()];
+}
+function stepOnce() {
+  if (st.dead) return false;
+  const [x, y] = st.p, g = st.noisyG || noisy(grad(x, y));
+  const nx = x - st.lr * g[0], ny = y - st.lr * g[1];
+  if (Math.abs(nx) > R * 1.6 || Math.abs(ny) > R * 1.6 || !isFinite(nx)) {
+    st.dead = true; st.trail.push([Math.max(-R, Math.min(R, nx)), Math.max(-R, Math.min(R, ny))]);
+    msg("The walk flew off the landscape. In a real run, this is the loss exploding to NaN."); render(); return false;
+  }
+  st.p = [nx, ny]; st.trail.push([nx, ny]);
+  st.noisyG = st.ch === "batch" && st.batch < 1024 ? noisy(grad(nx, ny)) : null;
+  render(); return true;
+}
+function msg(t) { document.getElementById("msg").textContent = t; }
+document.getElementById("stepBtn").onclick = () => { if (st.ch === "step" && st.trail.length === 1) st.noisyG = null; stepOnce(); };
+document.getElementById("walkBtn").onclick = () => walk(40);
+function restart() { st.walking = false; move(...START); }
+document.getElementById("resetBtn").onclick = restart;
+function walk(n) {
+  if (st.walking) return;
+  st.walking = true;
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let i = 0;
+  const tick = () => {
+    if (!st.walking || i++ >= n || !stepOnce()) { st.walking = false; return; }
+    reduce ? tick() : setTimeout(tick, 110);
+  };
+  tick();
+}
+
+// drag to rotate
+let drag = null;
+cv.onpointerdown = e => { drag = [e.clientX, e.clientY, st.yaw, st.pitch]; cv.setPointerCapture(e.pointerId); };
+cv.onpointermove = e => { if (!drag) return; st.yaw = drag[2] - (e.clientX - drag[0]) * 0.008; st.pitch = Math.max(0.25, Math.min(1.45, drag[3] + (e.clientY - drag[1]) * 0.006)); draw(); };
+cv.onpointerup = () => { drag = null; };
+
+/* ---------------- chapters ---------------- */
+const VIEWS = { landscape: [-0.62, 0.95, 1], fog: [-0.62, 1.05, 1], nudge: [-0.4, 1.1, 2.1], ring: [-0.4, 1.25, 2.3], step: [-0.62, 1.0, 1], lr: [-0.95, 1.2, 1], batch: [-0.95, 1.2, 1], pawn: [-0.62, 0.95, 1] };
+const follows = ch => ch === "nudge" || ch === "ring";
+let camAnim = null;
+function setChapter(ch) {
+  if (ch === st.ch) return;
+  const prev = st.ch; st.ch = ch;
+  document.querySelectorAll(".chapter").forEach(s => s.classList.toggle("on", s.dataset.ch === ch));
+  document.querySelectorAll("[data-show]").forEach(el => el.classList.toggle("hidden", !el.dataset.show.split(" ").includes(ch)));
+  st.walking = false; st.noisyG = null;
+  if (["step", "lr", "batch"].includes(ch) && !["step", "lr", "batch"].includes(prev)) move(...START);
+  if (ch === "lr" && prev !== "lr") { st.lr = 0.6; document.getElementById("lr").value = lrToSlider(0.6); }
+  if (ch !== "batch") { st.batch = 1024; document.getElementById("bs").value = 10; }
+  if (ch === "batch") { st.batch = 8; document.getElementById("bs").value = 3; st.lr = 0.6; document.getElementById("lr").value = lrToSlider(0.6); move(...START); }
+  msg("");
+  if ((ch === "ring" || ch === "nudge") && st.p[0] === START[0] && st.p[1] === START[1]) move(-1.7, 0.6);
+  const [ty, tp, tz] = VIEWS[ch], [sy, sp, sz] = [st.yaw, st.pitch, st.zoom], sf = [...st.focus], tf = follows(ch) ? [...st.p] : [0, 0], t0 = performance.now();
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  cancelAnimationFrame(camAnim);
+  const anim = now => {
+    const t = reduce ? 1 : Math.min(1, (now - t0) / 700), e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+    st.yaw = sy + (ty - sy) * e; st.pitch = sp + (tp - sp) * e; st.zoom = sz + (tz - sz) * e;
+    st.focus = [sf[0] + (tf[0] - sf[0]) * e, sf[1] + (tf[1] - sf[1]) * e]; draw();
+    if (t < 1) camAnim = requestAnimationFrame(anim);
+  };
+  camAnim = requestAnimationFrame(anim);
+  readout();
+}
+const obs = new IntersectionObserver(entries => {
+  const vis = entries.filter(e => e.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+  if (vis) setChapter(vis.target.dataset.ch);
+}, { rootMargin: "-35% 0px -45% 0px", threshold: [0, 0.25, 0.5] });
+document.querySelectorAll(".chapter").forEach(s => obs.observe(s));
+
+/* ---------------- start: the landscape rises once ---------------- */
+st.ch = null; setChapter("landscape");
+window.addEventListener("resize", resize);
+resize();
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const t0 = performance.now();
+const rise = now => { const t = reduce ? 1 : Math.min(1, (now - t0) / 1400); st.rise = 1 - (1 - t) ** 3; draw(); if (t < 1) requestAnimationFrame(rise); };
+requestAnimationFrame(rise);
+render();
+</script>
+</body>
+</html>
