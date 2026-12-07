@@ -148,3 +148,18 @@ Freeze ablation on the original (`runs/original_gab_check.json`):
 - **Best explanation, under test: the LayerNorms.** They re-centre the board reader's numbers on every position, which should stop Muon from pushing units into the dead zone. Run `sweep_gab_norm` adds just those two LayerNorms to my version, still on Muon.
 - **The board reader is worth very little in either implementation.** Locking the original's recipe costs 0.33 points (borderline), and in my AdamW run it cost 0.9 points with no gain in overall score. The fixed maps do almost all of GAB's work.
 - **This is the lesson about reproductions:** a description that leaves out one normalisation layer produced a model that hit the headline number while one of its components silently died.
+
+## 6. Scaling: bigger models on the same 20M positions
+
+Same data, schedule and seed. Only width, layers and MLP size change (`exp_scaling.sh`).
+
+| Model | Parameters | Val move loss | Puzzles | Training time |
+|---|---|---|---|---|
+| scale_0.4m | 406K | 1.839 | 61.2% | 0.35h |
+| gabopt_20m_muon_s0 | 946K | 1.755 | 68.0% | 0.63h |
+| scale_2.0m | 1.96M | 1.712 | 72.0% | 1.21h |
+| scale_3.5m | 3.49M | 1.681 | 74.0% | 2.21h |
+
+- Bigger keeps helping, with diminishing returns: each doubling of size cuts val loss by about 0.07, then 0.04, then 0.04.
+- The 3.5M model trained on 20M positions (74.0%, 2.2h) matches the 1M model trained on 180M positions (74.3%, 5.7h). At this budget, spending compute on model size beats spending it on more data.
+- One seed per size. Puzzle scores carry about ±1 point of noise, so lean on the val loss column.
