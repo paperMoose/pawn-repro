@@ -6,7 +6,7 @@
 <title>Where do the numbers come from? A Pawn lab lesson</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:ital,wght@0,400;0,500;1,400&family=Noto+Sans+Symbols+2&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
 <style>
 :root {
   --paper: #eef1ee; --paper-2: #f7f8f6; --ink: #18222e; --ink-2: #56626e; --ink-3: #8a959f; --rule: #cdd5d9;
@@ -209,7 +209,7 @@ const FILES = "abcdefgh";
 const sqName = s => FILES[s % 8] + (Math.floor(s / 8) + 1);
 const G1 = 6, F3 = 21, H3 = 23, E2 = 12, A8 = 56;
 const STEP = 0.5;
-const GLYPH = { knight: "♞", bishop: "♝", rook: "♜", queen: "♛", king: "♚" };
+const GLYPH = { knight: "N", bishop: "B", rook: "R", queen: "Q", king: "K" };
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const store = JSON.parse(localStorage.getItem("numLesson") || "{}");
 const save = () => localStorage.setItem("numLesson", JSON.stringify(store));
@@ -313,9 +313,11 @@ let pieceSprite = null;
 function setPiece(piece) {
   if (pieceSprite) boardG.remove(pieceSprite);
   const c = document.createElement("canvas"); c.width = c.height = 256;
-  const g = c.getContext("2d"); g.font = `200px "Noto Sans Symbols 2", sans-serif`; g.textAlign = "center"; g.textBaseline = "middle";
-  g.lineWidth = 9; g.strokeStyle = "#18222e"; g.strokeText(GLYPH[piece], 128, 140); g.fillStyle = "#fbfbf8"; g.fillText(GLYPH[piece], 128, 140);
-  pieceSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+  const g = c.getContext("2d"), tex = new THREE.CanvasTexture(c), im = new Image();
+  tex.colorSpace = THREE.SRGBColorSpace;
+  im.onload = () => { g.drawImage(im, 8, 8, 240, 240); tex.needsUpdate = true; };
+  im.src = `/static/pieces/w${GLYPH[piece]}.svg`;
+  pieceSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
   pieceSprite.scale.setScalar(1.05); boardG.add(pieceSprite); placeListener();
 }
 function placeListener() {
@@ -534,7 +536,6 @@ fetch("/lesson-data/numbers.json").then(r => r.json()).then(d => {
   }, { rootMargin: "-35% 0px -45% 0px", threshold: [0, 0.25, 0.5] });
   document.querySelectorAll(".chapter").forEach(s => obs.observe(s));
   resize(); setChapter("blank");
-  document.fonts.ready.then(() => setPiece(st.ch === "pieces" ? st.piece : "knight"));
   requestAnimationFrame(frameLoop);
 });
 </script>

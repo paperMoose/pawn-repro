@@ -6,11 +6,11 @@
 <title>Play Pawn</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@400;500&family=Noto+Sans+Symbols+2&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root {
   --paper: #eef1ee; --paper-2: #f7f8f6; --ink: #18222e; --ink-2: #56626e; --ink-3: #8a959f; --rule: #cdd5d9;
-  --light: #e2e7e2; --dark: #a9b7b4; --amber: #e9a100; --amber-soft: rgba(233, 161, 0, .38); --blue: #2449e0; --red: #d6453f;
+  --light: #efe2c9; --dark: #b48a68; --amber: #e9a100; --amber-soft: rgba(222, 190, 70, .5); --blue: #2449e0; --red: #d6453f;
   --serif: "IBM Plex Serif", Georgia, serif; --sans: "IBM Plex Sans", -apple-system, system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
@@ -21,18 +21,17 @@ body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.55 v
 h1 { font-family: var(--serif); font-weight: 500; font-size: 34px; margin: 12px 0 4px; }
 .sub { color: var(--ink-2); margin: 0 0 24px; max-width: 640px; }
 .game { display: grid; grid-template-columns: minmax(300px, 600px) minmax(280px, 1fr); gap: 36px; align-items: start; }
-.board { display: grid; grid-template-columns: repeat(8, 1fr); aspect-ratio: 1; width: min(100%, calc(100vh - 190px)); min-width: 300px; border: 1px solid #93a3a0; border-radius: 4px; overflow: hidden; user-select: none; }
-.sq { position: relative; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.board { display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); aspect-ratio: 1; width: min(100%, calc(100vh - 250px)); min-width: 300px; border-radius: 6px; overflow: hidden; user-select: none; box-shadow: 0 0 0 6px #5b4433, 0 10px 30px rgba(40, 30, 20, .35); margin: 6px; }
+.sq { position: relative; display: flex; align-items: center; justify-content: center; cursor: pointer; min-width: 0; min-height: 0; overflow: hidden; }
 .sq.l { background: var(--light); } .sq.d { background: var(--dark); }
 .sq.last::before { content: ""; position: absolute; inset: 0; background: var(--amber-soft); }
-.sq.sel::before { content: ""; position: absolute; inset: 0; background: rgba(36, 73, 224, .28); }
+.sq.sel::before { content: ""; position: absolute; inset: 0; background: rgba(60, 110, 70, .45); }
 .sq.check::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle, rgba(214,69,63,.75) 0, rgba(214,69,63,0) 70%); }
-.sq .pc { position: relative; font: clamp(28px, 5.6vw, 56px)/1 "Noto Sans Symbols 2", sans-serif; }
-.sq .pc.w { color: #fbfbf8; -webkit-text-stroke: 1.4px #18222e; }
-.sq .pc.b { color: #1f2a36; }
-.sq .dot { position: absolute; width: 26%; height: 26%; border-radius: 50%; background: rgba(24, 34, 46, .28); }
-.sq .ring { position: absolute; inset: 6%; border-radius: 50%; border: 4px solid rgba(24, 34, 46, .28); }
-.sq .co { position: absolute; font-size: 11px; font-weight: 500; color: var(--ink-2); }
+.sq .pc { position: relative; width: 92%; height: 92%; pointer-events: none; filter: drop-shadow(0 2px 1px rgba(0, 0, 0, .18)); }
+.sq .dot { position: absolute; width: 28%; height: 28%; border-radius: 50%; background: rgba(40, 30, 20, .25); }
+.sq .ring { position: absolute; inset: 0; background: radial-gradient(transparent 0, transparent 79%, rgba(40, 30, 20, .25) 80%); }
+.sq .co { position: absolute; font-size: 11px; font-weight: 600; }
+.sq.l .co { color: var(--dark); } .sq.d .co { color: var(--light); }
 .sq .co.f { right: 4px; bottom: 2px; } .sq .co.r { left: 4px; top: 2px; }
 .panel h2 { font-family: var(--serif); font-weight: 500; font-size: 19px; margin: 0 0 10px; }
 .card { background: var(--paper-2); border: 1px solid var(--rule); border-radius: 10px; padding: 16px 18px; margin-bottom: 16px; }
@@ -106,7 +105,7 @@ function render() {
     if (last && (last.slice(0, 2) === name(s) || last.slice(2, 4) === name(s))) d.classList.add("last");
     if (st.sel === s) d.classList.add("sel");
     if (st.check && p && p.toLowerCase() === "k" && (p === "K") === turnWhite) d.classList.add("check");
-    if (p) d.innerHTML += `<span class="pc ${p === p.toUpperCase() ? "w" : "b"}">${GLYPH[p.toLowerCase()]}</span>`;
+    if (p) d.innerHTML += `<img class="pc" alt="" src="/static/pieces/${p === p.toUpperCase() ? "w" : "b"}${p.toUpperCase()}.svg">`;
     if (targets.includes(name(s))) d.innerHTML += p ? `<span class="ring"></span>` : `<span class="dot"></span>`;
     if (i % 8 === 0) d.innerHTML += `<span class="co r">${r + 1}</span>`;
     if (i >= 56) d.innerHTML += `<span class="co f">${FILES[f]}</span>`;

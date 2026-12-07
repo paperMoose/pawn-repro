@@ -32,7 +32,8 @@
   --sans: "IBM Plex Sans", -apple-system, system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; }
+html, body { margin: 0; min-height: 100%; }
+body { min-height: 100vh; align-items: start; }
 body { background: var(--paper); color: var(--ink); font: 15px/1.55 var(--sans); display: grid; grid-template-columns: 248px 1fr; }
 button, input, textarea, select { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--model); outline-offset: 2px; }
@@ -832,7 +833,6 @@ function scalingChart(el) {
 
 /* ============================================================ x-ray */
 const XR = { run: null, compare: null, filter: "all", band: null, list: [], i: 0, data: null, data2: null, tpl: null, mix: null, sq: null, layer: 0, mode: "attn", view: false, answer: false };
-const GLYPH = { P: "♟", N: "♞", B: "♝", R: "♜", Q: "♛", K: "♚" };
 const MV = ["", "P", "N", "B", "R", "Q", "K"];
 
 function parseFen(fen) {
@@ -979,7 +979,7 @@ function drawBoard() {
     else c = boardPieces[sq];
     if (!c) continue;
     const [x, y] = pos(sq), white = c === c.toUpperCase();
-    g += `<text class="piece" x="${x + s / 2}" y="${y + s * 0.8}" text-anchor="middle" style="font-size:${s * 0.82}px;fill:${white ? "#fbfcfd" : "#18222e"};stroke:${white ? "#18222e" : "#fbfcfd"};stroke-width:${white ? 1.6 : 0.8}px;paint-order:stroke">${GLYPH[c.toUpperCase()]}</text>`;
+    g += `<image class="piece" href="/static/pieces/${white ? "w" : "b"}${c.toUpperCase()}.svg" x="${x + s * 0.04}" y="${y + s * 0.04}" width="${s * 0.92}" height="${s * 0.92}"/>`;
   }
   // arrows
   const arrow = (from, to, color, w, op, dash) => {

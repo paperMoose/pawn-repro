@@ -6,7 +6,7 @@
 <title>Who should a square listen to? A Pawn lab lesson</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:ital,wght@0,400;0,500;1,400&family=Noto+Sans+Symbols+2&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
 <style>
 :root {
   --paper: #eef1ee; --paper-2: #f7f8f6; --ink: #18222e; --ink-2: #56626e; --ink-3: #8a959f; --rule: #cdd5d9;
@@ -244,7 +244,10 @@ svg.chart text { font: 11.5px var(--sans); fill: var(--ink-2); }
 const $ = id => document.getElementById(id);
 const FILES = "abcdefgh";
 const sqName = s => FILES[s % 8] + (Math.floor(s / 8) + 1);
-const GLYPH = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
+const PIECE_IMG = {};
+for (const c of "KQRBNP") for (const [k, col] of [[c, "w"], [c.toLowerCase(), "b"]]) {
+  const im = new Image(); im.src = `/static/pieces/${col}${c}.svg`; im.onload = () => draw(); PIECE_IMG[k] = im;
+}
 const NAME = { "same file": "files", "same rank": "ranks", "diagonal": "diagonals", "knight jump": "knight jumps", "next door": "neighbours", "same square": "itself" };
 function parseFen(fen) {
   const b = Array(64).fill(null); let r = 7, f = 0;
@@ -360,11 +363,8 @@ function draw() {
   for (const [s] of order) {
     const [x, y] = sqXY(s), h = st.h[s], p = bd[s];
     if (p) {
-      const c = proj(x, y, 0), white = p === p.toUpperCase();
-      ctx.font = `${c[3] * 0.78}px "Noto Sans Symbols 2", sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
-      ctx.lineWidth = Math.max(1, c[3] * 0.04); ctx.strokeStyle = white ? "#18222e" : "#eef1ee";
-      ctx.strokeText(GLYPH[p.toLowerCase()], c[0], c[1] + c[3] * 0.2);
-      ctx.fillStyle = white ? "#fbfbf8" : "#1f2a36"; ctx.fillText(GLYPH[p.toLowerCase()], c[0], c[1] + c[3] * 0.2);
+      const c = proj(x, y, 0), img = PIECE_IMG[p], z = c[3] * 0.92;
+      if (img.complete && img.naturalWidth) ctx.drawImage(img, c[0] - z / 2, c[1] - z * 0.78, z, z);
     }
     if (h > 0.1) {
       const q = 0.2, z = h;

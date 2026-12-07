@@ -4,6 +4,7 @@ Missions walk through one idea each: idea -> guess -> run -> reveal -> explain.
 The X-ray looks inside any trained run on any puzzle.
 """
 
+import functools
 import glob
 import json
 import math
@@ -12,6 +13,7 @@ import random
 import subprocess
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -46,7 +48,14 @@ KNOBS = {
 }
 
 lock = threading.Lock()          # guards experiments.json, queue, process
-infer_lock = threading.Lock()    # MLX inference is not thread-safe here
+_mlx = ThreadPoolExecutor(max_workers=1)   # MLX arrays are tied to the thread that made them: do all model work on one thread
+
+
+def on_mlx(fn):
+    @functools.wraps(fn)
+    def run(*a, **k):
+        return _mlx.submit(fn, *a, **k).result()
+    return run
 queue = []                       # experiment ids waiting to run
 current = {"id": None, "proc": None}
 
@@ -264,10 +273,14 @@ def backfill_solved():
     """Older runs predate per-puzzle results; score them once in the background."""
     for r in list_runs():
         if r["done"] and not r["has_solved"]:
-            with infer_lock:
-                eng = Engine(model_for(r["name"]))
-                raw = [(p["before"], [p["setup"], *p["line"]], p["rating"]) for p in puzzles()]
-                np.save(os.path.join(ROOT, "runs", r["name"], "puzzles_solved.npy"), puzzle_results(eng, raw))
+            score_run(r["name"])
+
+
+@on_mlx
+def score_run(name):
+    eng = Engine(model_for(name))
+    raw = [(p["before"], [p["setup"], *p["line"]], p["rating"]) for p in puzzles()]
+    np.save(os.path.join(ROOT, "runs", name, "puzzles_solved.npy"), puzzle_results(eng, raw))
 
 
 def to_board_frame(mat, black):
@@ -278,21 +291,21 @@ def to_board_frame(mat, black):
     return mat[np.ix_(perm, perm)]
 
 
+@on_mlx
 def xray(run, fen):
     board = chess.Board(fen)
     black = board.turn == chess.BLACK
-    with infer_lock:
-        model = model_for(run)
-        sq, c, ep = encode_fen(fen)
-        sq_mx = mx.array(sq[None].astype(np.int32))
-        meta = mx.array(np.array([[c, ep]], np.int32))
-        logits, v = model(sq_mx, meta)
-        rec = []
-        model(sq_mx, meta, rec)
-        logits = np.array(logits[0])
-        win = float(mx.sigmoid(v)[0].item())
-        attn = [np.array(r["attn"][0]).mean(0) for r in rec]
-        gab = [None if r["gab"] is None else np.array(r["gab"][0]).mean(0) for r in rec]
+    model = model_for(run)
+    sq, c, ep = encode_fen(fen)
+    sq_mx = mx.array(sq[None].astype(np.int32))
+    meta = mx.array(np.array([[c, ep]], np.int32))
+    logits, v = model(sq_mx, meta)
+    rec = []
+    model(sq_mx, meta, rec)
+    logits = np.array(logits[0])
+    win = float(mx.sigmoid(v)[0].item())
+    attn = [np.array(r["attn"][0]).mean(0) for r in rec]
+    gab = [None if r["gab"] is None else np.array(r["gab"][0]).mean(0) for r in rec]
     mask = legal_mask(board)
     logits[~mask] = -np.inf
     p = np.exp(logits - logits.max())
@@ -312,34 +325,34 @@ def xray(run, fen):
             "gab": [None if g is None else rnd(to_board_frame(g, black)) for g in gab]}
 
 
+@on_mlx
 def templates(run):
-    with infer_lock:
-        m = model_for(run)
-        if m.templates is None:
-            return {"templates": None}
-        t = np.array(m.templates)
+    m = model_for(run)
+    if m.templates is None:
+        return {"templates": None}
+    t = np.array(m.templates)
     return {"templates": np.round(t, 3).tolist()}
 
 
+@on_mlx
 def mix_weights(run, fen):
     """How much each template each layer uses on this position (averaged over heads)."""
-    with infer_lock:
-        m = model_for(run)
-        if m.templates is None:
-            return {"mix": None}
-        sq, c, ep = encode_fen(fen)
-        x = m.piece_embed(mx.array(sq[None].astype(np.int32))) + m.pos_embed.weight
-        x = x + (m.castle_embed(mx.array([c])) + m.ep_embed(mx.array([ep])))[:, None, :]
-        x = x.astype(mx.bfloat16)
-        out = []
-        for b in m.blocks:
-            h = b.norm1(x)
-            g = b.gab
-            z = lin(g.squeeze, h).reshape(1, -1)
-            z = nn.silu(lin(g.hidden, z))
-            w = lin(g.mix, z).reshape(g.heads, g.t).astype(mx.float32).mean(0)
-            out.append(np.round(np.array(w), 3).tolist())
-            x = b(x, m.templates)
+    m = model_for(run)
+    if m.templates is None:
+        return {"mix": None}
+    sq, c, ep = encode_fen(fen)
+    x = m.piece_embed(mx.array(sq[None].astype(np.int32))) + m.pos_embed.weight
+    x = x + (m.castle_embed(mx.array([c])) + m.ep_embed(mx.array([ep])))[:, None, :]
+    x = x.astype(mx.bfloat16)
+    out = []
+    for b in m.blocks:
+        h = b.norm1(x)
+        g = b.gab
+        z = lin(g.squeeze, h).reshape(1, -1)
+        z = nn.silu(lin(g.hidden, z))
+        w = lin(g.mix, z).reshape(g.heads, g.t).astype(mx.float32).mean(0)
+        out.append(np.round(np.array(w), 3).tolist())
+        x = b(x, m.templates)
     return {"mix": out}
 
 
@@ -386,6 +399,7 @@ def state():
 
 # ---------- play ----------
 
+@on_mlx
 def play(moves, side, run="pawn1m_180m"):
     """Replay the game, let the model move if it's its turn, and say what it was thinking."""
     board = chess.Board()
@@ -397,8 +411,7 @@ def play(moves, side, run="pawn1m_180m"):
     thinking = None
     model_color = chess.WHITE if side == "black" else chess.BLACK
     if not board.is_game_over(claim_draw=True) and board.turn == model_color:
-        with infer_lock:
-            logits, win = Engine(model_for(run)).evaluate([board])
+        logits, win = Engine(model_for(run)).evaluate([board])
         logits, win = logits[0], float(win[0])
         p = np.exp(logits - logits.max())
         p /= p.sum()
@@ -453,6 +466,13 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/":
                 with open(os.path.join(ROOT, "lab.html"), "rb") as f:
                     return self.send(200, f.read(), "text/html; charset=utf-8")
+            if u.path.startswith("/static/"):
+                path = os.path.normpath(os.path.join(ROOT, u.path.lstrip("/")))
+                if not path.startswith(os.path.join(ROOT, "static") + os.sep) or not os.path.isfile(path):
+                    return self.send(404, {"error": "not found"})
+                ctype = {".svg": "image/svg+xml", ".png": "image/png"}.get(os.path.splitext(path)[1], "application/octet-stream")
+                with open(path, "rb") as f:
+                    return self.send(200, f.read(), ctype)
             if u.path == "/play":
                 with open(os.path.join(ROOT, "play.html"), "rb") as f:
                     return self.send(200, f.read(), "text/html; charset=utf-8")
