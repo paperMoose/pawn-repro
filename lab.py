@@ -494,6 +494,9 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/lesson-data/gab.json":
                 with open(os.path.join(ROOT, "lab", "gab-lesson.json"), "rb") as f:
                     return self.send(200, f.read(), "application/json")
+            if u.path == "/lesson-data/arch.json":
+                with open(os.path.join(ROOT, "lab", "arch-lesson.json"), "rb") as f:
+                    return self.send(200, f.read(), "application/json")
             if u.path == "/lesson/gradient":
                 with open(os.path.join(ROOT, "lesson-gradient.html"), "rb") as f:
                     return self.send(200, f.read(), "text/html; charset=utf-8")
