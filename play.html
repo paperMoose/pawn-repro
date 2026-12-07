@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Play Pawn</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@400;500&family=Noto+Sans+Symbols+2&display=swap" rel="stylesheet">
+<style>
+:root {
+  --paper: #eef1ee; --paper-2: #f7f8f6; --ink: #18222e; --ink-2: #56626e; --ink-3: #8a959f; --rule: #cdd5d9;
+  --light: #e2e7e2; --dark: #a9b7b4; --amber: #e9a100; --amber-soft: rgba(233, 161, 0, .38); --blue: #2449e0; --red: #d6453f;
+  --serif: "IBM Plex Serif", Georgia, serif; --sans: "IBM Plex Sans", -apple-system, system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.55 var(--sans); }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 32px 32px 60px; }
+.back { font-size: 13.5px; color: var(--ink-2); text-decoration: none; }
+h1 { font-family: var(--serif); font-weight: 500; font-size: 34px; margin: 12px 0 4px; }
+.sub { color: var(--ink-2); margin: 0 0 24px; max-width: 640px; }
+.game { display: grid; grid-template-columns: minmax(300px, 600px) minmax(280px, 1fr); gap: 36px; align-items: start; }
+.board { display: grid; grid-template-columns: repeat(8, 1fr); aspect-ratio: 1; width: min(100%, calc(100vh - 190px)); min-width: 300px; border: 1px solid #93a3a0; border-radius: 4px; overflow: hidden; user-select: none; }
+.sq { position: relative; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.sq.l { background: var(--light); } .sq.d { background: var(--dark); }
+.sq.last::before { content: ""; position: absolute; inset: 0; background: var(--amber-soft); }
+.sq.sel::before { content: ""; position: absolute; inset: 0; background: rgba(36, 73, 224, .28); }
+.sq.check::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle, rgba(214,69,63,.75) 0, rgba(214,69,63,0) 70%); }
+.sq .pc { position: relative; font: clamp(28px, 5.6vw, 56px)/1 "Noto Sans Symbols 2", sans-serif; }
+.sq .pc.w { color: #fbfbf8; -webkit-text-stroke: 1.4px #18222e; }
+.sq .pc.b { color: #1f2a36; }
+.sq .dot { position: absolute; width: 26%; height: 26%; border-radius: 50%; background: rgba(24, 34, 46, .28); }
+.sq .ring { position: absolute; inset: 6%; border-radius: 50%; border: 4px solid rgba(24, 34, 46, .28); }
+.sq .co { position: absolute; font-size: 11px; font-weight: 500; color: var(--ink-2); }
+.sq .co.f { right: 4px; bottom: 2px; } .sq .co.r { left: 4px; top: 2px; }
+.panel h2 { font-family: var(--serif); font-weight: 500; font-size: 19px; margin: 0 0 10px; }
+.card { background: var(--paper-2); border: 1px solid var(--rule); border-radius: 10px; padding: 16px 18px; margin-bottom: 16px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.btn { padding: 7px 13px; border-radius: 7px; border: 1px solid var(--rule); background: var(--paper); color: var(--ink); font: 500 13.5px var(--sans); cursor: pointer; }
+.btn:hover { border-color: var(--ink-2); }
+.btn.primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+select { padding: 6px 8px; border-radius: 7px; border: 1px solid var(--rule); background: var(--paper); font: 13.5px var(--sans); color: var(--ink); max-width: 100%; }
+.status { font-family: var(--serif); font-size: 17px; min-height: 26px; }
+.opt { display: grid; grid-template-columns: 58px 1fr 48px; gap: 10px; align-items: center; font-size: 14px; font-variant-numeric: tabular-nums; margin: 5px 0; }
+.opt .bar { height: 10px; border-radius: 0 4px 4px 0; background: var(--ink-3); }
+.opt.played .bar { background: var(--amber); }
+.opt.played b { color: #8a5a00; }
+.opt span:last-child { text-align: right; color: var(--ink-2); }
+.win { height: 10px; border-radius: 5px; background: #d8dedc; overflow: hidden; margin: 6px 0 4px; }
+.win i { display: block; height: 100%; background: var(--ink); transition: width .4s; }
+.muted { color: var(--ink-2); font-size: 13.5px; }
+.moves { font-size: 14px; line-height: 1.8; max-height: 190px; overflow: auto; font-variant-numeric: tabular-nums; }
+.moves span.n { color: var(--ink-3); margin-right: 4px; }
+.moves span.m { margin-right: 10px; }
+@media (max-width: 860px) { .game { grid-template-columns: 1fr; } .wrap { padding: 20px 14px 40px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/">Back to Pawn lab</a>
+  <h1>Play Pawn</h1>
+  <p class="sub">Pawn doesn't look ahead. It sees the board once and plays the move that feels right. The panel shows how sure it was.</p>
+  <div class="game">
+    <div><div class="board" id="board" aria-label="Chessboard"></div></div>
+    <div class="panel">
+      <div class="card">
+        <div class="status" id="status"></div>
+        <div class="row" style="margin-top:12px">
+          <button class="btn primary" data-new="white">New game as White</button>
+          <button class="btn" data-new="black">as Black</button>
+          <button class="btn" id="undo">Take back</button>
+        </div>
+        <div class="row" style="margin-top:12px"><label class="muted" for="run">Opponent</label><select id="run"></select></div>
+      </div>
+      <div class="card">
+        <h2>What it was thinking</h2>
+        <div id="think" class="muted">It thinks when it's its turn.</div>
+      </div>
+      <div class="card"><h2>Moves</h2><div class="moves" id="moves"></div></div>
+    </div>
+  </div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const GLYPH = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
+const FILES = "abcdefgh";
+const name = s => FILES[s % 8] + (Math.floor(s / 8) + 1);
+const st = { side: "white", moves: [], sans: [], fen: "", legal: [], sel: null, busy: false, run: localStorage.getItem("playRun") || "pawn1m_180m", check: false, status: null };
+
+function parse(fen) {
+  const b = Array(64).fill(null); let r = 7, f = 0;
+  for (const c of fen.split(" ")[0]) { if (c === "/") { r--; f = 0; } else if (/\d/.test(c)) f += +c; else { b[r * 8 + f] = c; f++; } }
+  return b;
+}
+function render() {
+  const b = parse(st.fen), B = $("board"), flip = st.side === "black";
+  const last = st.moves.length ? st.moves[st.moves.length - 1] : null;
+  const targets = st.sel == null ? [] : st.legal.filter(m => m.slice(0, 2) === name(st.sel)).map(m => m.slice(2, 4));
+  const turnWhite = st.fen.split(" ")[1] === "w";
+  B.innerHTML = "";
+  for (let i = 0; i < 64; i++) {
+    const r = flip ? Math.floor(i / 8) : 7 - Math.floor(i / 8), f = flip ? 7 - (i % 8) : i % 8, s = r * 8 + f, p = b[s];
+    const d = document.createElement("div");
+    d.className = "sq " + ((r + f) % 2 ? "l" : "d");
+    if (last && (last.slice(0, 2) === name(s) || last.slice(2, 4) === name(s))) d.classList.add("last");
+    if (st.sel === s) d.classList.add("sel");
+    if (st.check && p && p.toLowerCase() === "k" && (p === "K") === turnWhite) d.classList.add("check");
+    if (p) d.innerHTML += `<span class="pc ${p === p.toUpperCase() ? "w" : "b"}">${GLYPH[p.toLowerCase()]}</span>`;
+    if (targets.includes(name(s))) d.innerHTML += p ? `<span class="ring"></span>` : `<span class="dot"></span>`;
+    if (i % 8 === 0) d.innerHTML += `<span class="co r">${r + 1}</span>`;
+    if (i >= 56) d.innerHTML += `<span class="co f">${FILES[f]}</span>`;
+    d.onclick = () => click(s, p);
+    B.appendChild(d);
+  }
+  const yourTurn = !st.status && (turnWhite === (st.side === "white"));
+  $("status").textContent = st.status || (st.busy ? "Pawn is thinking…" : yourTurn ? "Your move." : "");
+  let h = "";
+  for (let i = 0; i < st.sans.length; i += 2) h += `<span class="n">${i / 2 + 1}.</span><span class="m">${st.sans[i]}</span>${st.sans[i + 1] ? `<span class="m">${st.sans[i + 1]}</span>` : ""}`;
+  $("moves").innerHTML = h || `<span class="muted">No moves yet.</span>`;
+  $("moves").scrollTop = 1e6;
+}
+function click(s, p) {
+  if (st.busy || st.status) return;
+  const white = st.fen.split(" ")[1] === "w";
+  if (white !== (st.side === "white")) return;
+  if (st.sel != null) {
+    const base = name(st.sel) + name(s), mv = st.legal.find(m => m === base || m === base + "q"); // promotions become a queen
+    if (mv) { st.sel = null; send([...st.moves, mv]); return; }
+  }
+  st.sel = p && st.legal.some(m => m.slice(0, 2) === name(s)) ? s : null;
+  render();
+}
+function showThinking(t) {
+  if (!t) return;
+  const max = Math.max(...t.options.map(o => o.p));
+  const pct = v => v >= 0.995 ? ">99%" : v < 0.005 ? "<1%" : Math.round(v * 100) + "%";
+  $("think").innerHTML = `<div class="muted">How likely it thinks it is to win from here</div><div class="win"><i style="width:${(t.win * 100).toFixed(0)}%"></i></div><div style="margin-bottom:12px;font-size:14px">${pct(t.win)}</div>` +
+    `<div class="muted" style="margin-bottom:4px">Its top moves, and how sure it was</div>` +
+    t.options.map(o => `<div class="opt ${o.san === t.played ? "played" : ""}"><b>${o.san}</b><div class="bar" style="width:${Math.max(2, o.p / max * 100)}%"></div><span>${pct(o.p)}</span></div>`).join("") +
+    `<div class="muted" style="margin-top:8px">It always plays its top choice.</div>`;
+}
+async function send(moves) {
+  st.busy = true; render();
+  const r = await fetch("/api/play", { method: "POST", body: JSON.stringify({ moves, side: st.side, run: st.run }) });
+  const d = await r.json(); st.busy = false;
+  if (d.error) { $("status").textContent = d.error; return; }
+  st.moves = d.moves; st.fen = d.fen; st.legal = d.legal; st.check = d.check; st.status = d.status;
+  st.sans = d.san;
+  if (d.thinking) showThinking(d.thinking);
+  const sel = $("run");
+  if (!sel.options.length) {
+    for (const x of d.runs) { const o = document.createElement("option"); o.value = x.name; o.textContent = `${x.name}${x.puzzles != null ? ` (${(x.puzzles * 100).toFixed(1)}% puzzles)` : ""}`; sel.appendChild(o); }
+    sel.value = d.runs.some(x => x.name === st.run) ? st.run : "pawn1m_180m"; st.run = sel.value;
+  }
+  render();
+}
+document.querySelectorAll("[data-new]").forEach(b => b.onclick = () => { st.side = b.dataset.new; st.sel = null; $("think").innerHTML = "It thinks when it's its turn."; send([]); });
+$("undo").onclick = () => {
+  if (st.busy || !st.moves.length) return;
+  const white = st.side === "white";
+  let n = st.moves.length - (white ? (st.moves.length % 2 ? 1 : 2) : (st.moves.length % 2 ? 2 : 1));
+  if (n < (white ? 0 : 1)) n = white ? 0 : 1;
+  st.status = null; st.sel = null; send(st.moves.slice(0, Math.max(0, n)));
+};
+$("run").onchange = e => { st.run = e.target.value; localStorage.setItem("playRun", st.run); };
+send([]);
+</script>
+</body>
+</html>

@@ -384,6 +384,55 @@ def state():
         })
 
 
+# ---------- play ----------
+
+def play(moves, side, run="pawn1m_180m"):
+    """Replay the game, let the model move if it's its turn, and say what it was thinking."""
+    board = chess.Board()
+    for u in moves:
+        m = chess.Move.from_uci(u)
+        if m not in board.legal_moves:
+            raise KeyError(f"illegal move {u}")
+        board.push(m)
+    thinking = None
+    model_color = chess.WHITE if side == "black" else chess.BLACK
+    if not board.is_game_over(claim_draw=True) and board.turn == model_color:
+        with infer_lock:
+            logits, win = Engine(model_for(run)).evaluate([board])
+        logits, win = logits[0], float(win[0])
+        p = np.exp(logits - logits.max())
+        p /= p.sum()
+        top = np.argsort(-p)[:5]
+        thinking = {"win": win, "options": [
+            {"san": board.san(index_to_move(board, int(i))), "p": float(p[i])} for i in top if p[i] > 0]}
+        reply = index_to_move(board, int(top[0]))
+        thinking["played"] = board.san(reply)
+        board.push(reply)
+    status = None
+    if board.is_checkmate():
+        status = "Checkmate. " + ("You win." if board.turn == model_color else "Pawn wins.")
+    elif board.is_stalemate():
+        status = "Stalemate. Draw."
+    elif board.is_insufficient_material():
+        status = "Draw: not enough material to mate."
+    elif board.can_claim_draw():
+        status = "Draw by repetition or the 50-move rule."
+    replay, san = chess.Board(), []
+    for m in board.move_stack:
+        san.append(replay.san(m))
+        replay.push(m)
+    return {
+        "moves": [m.uci() for m in board.move_stack],
+        "san": san,
+        "fen": board.fen(),
+        "legal": [m.uci() for m in board.legal_moves] if not status else [],
+        "check": board.is_check(),
+        "status": status,
+        "thinking": thinking,
+        "runs": [{"name": r["name"], "puzzles": r["puzzles"]} for r in list_runs() if r["ckpt"] == "final"],
+    }
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -404,6 +453,15 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/":
                 with open(os.path.join(ROOT, "lab.html"), "rb") as f:
                     return self.send(200, f.read(), "text/html; charset=utf-8")
+            if u.path == "/play":
+                with open(os.path.join(ROOT, "play.html"), "rb") as f:
+                    return self.send(200, f.read(), "text/html; charset=utf-8")
+            if u.path == "/lesson/numbers":
+                with open(os.path.join(ROOT, "lesson-numbers.html"), "rb") as f:
+                    return self.send(200, f.read(), "text/html; charset=utf-8")
+            if u.path == "/lesson-data/numbers.json":
+                with open(os.path.join(ROOT, "lab", "numbers-lesson.json"), "rb") as f:
+                    return self.send(200, f.read(), "application/json")
             if u.path == "/lesson/gab":
                 with open(os.path.join(ROOT, "lesson-gab.html"), "rb") as f:
                     return self.send(200, f.read(), "text/html; charset=utf-8")
@@ -431,6 +489,11 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         u = urlparse(self.path)
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+        if u.path == "/api/play":
+            try:
+                return self.send(200, play(body.get("moves", []), body.get("side", "white"), body.get("run", "pawn1m_180m")))
+            except (KeyError, ValueError) as e:
+                return self.send(400, {"error": str(e)})
         if u.path == "/api/enqueue":
             return self.send(200, enqueue(body["items"]))
         if u.path.startswith("/api/experiments/"):
