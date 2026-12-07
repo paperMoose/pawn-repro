@@ -129,6 +129,8 @@ body.tx-open .tx { display: block; }
 .tip { position: fixed; pointer-events: none; transform: translate(14px, -50%); font: 12.5px/1.4 var(--sans); background: #f2efe6; color: var(--ink); padding: 5px 9px; border-radius: 5px; box-shadow: 0 4px 14px rgba(0,0,0,.35); font-variant-numeric: tabular-nums; white-space: nowrap; display: none; z-index: 9; }
 .tip b { font-weight: 600; }
 .loading { position: fixed; inset: 0; display: grid; place-items: center; font: 15px var(--sans); color: var(--on-2); z-index: 10; }
+.narr-note { position: fixed; left: 14px; bottom: calc(var(--bar-h) + 10px); z-index: 6; font: 12px/1.3 var(--sans); color: var(--on-3); background: rgba(12,17,15,.7); padding: 4px 8px; border-radius: 5px; pointer-events: none; }
+.narr-note[hidden] { display: none; }
 .start[hidden] { display: none; }
 .start { position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; background: radial-gradient(80% 70% at 50% 45%, rgba(18,26,24,.55), rgba(10,14,13,.9)); }
 .start .in { max-width: 560px; padding: 0 24px; text-align: center; }
@@ -165,8 +167,9 @@ body.tx-open .tx { display: block; }
   <div class="speed" id="speed"><button data-r="0.75">0.75×</button><button data-r="1">1×</button><button data-r="1.25">1.25×</button></div>
   <button class="cb" id="bCC" title="Captions on screen">CC</button>
   <button class="cb" id="bTx" title="Transcript panel">Transcript</button>
-  <button class="cb" id="bVoice" title="Read the captions aloud"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M2 6h3l4-3v10l-4-3H2z" fill="currentColor"/><path d="M11 5.5c1 .8 1 4.2 0 5M12.8 3.8c2 1.8 2 6.6 0 8.4" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round"/></svg>Voice</button>
+  <button class="cb" id="bVoice" title="Recorded narration"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M2 6h3l4-3v10l-4-3H2z" fill="currentColor"/><path d="M11 5.5c1 .8 1 4.2 0 5M12.8 3.8c2 1.8 2 6.6 0 8.4" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round"/></svg>Voice</button>
 </div>
+<div class="narr-note" id="narrNote" hidden></div>
 <div class="start" id="start" hidden></div>
 
 <script type="importmap">
@@ -182,7 +185,7 @@ const FILES = "abcdefgh";
 const sqName = s => FILES[s % 8] + (Math.floor(s / 8) + 1);
 const REDUCE = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const KEY = "pawnTour1";
-const store = Object.assign({ T: 0, answers: {}, rate: 1, cc: true, voice: false, tx: false, mine: "" }, JSON.parse(localStorage.getItem(KEY) || "{}"));
+const store = Object.assign({ T: 0, answers: {}, rate: 1, cc: true, narr: true, tx: false, mine: "" }, JSON.parse(localStorage.getItem(KEY) || "{}"));
 const save = () => localStorage.setItem(KEY, JSON.stringify(store));
 const G5 = 38, E7 = 52, E6 = 44, D8 = 59;
 const pct = (p, d = 1) => (100 * p).toFixed(d) + "%";
@@ -194,6 +197,9 @@ const ease = u => u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2;
 
 /* ================= data: every number shown comes from these two files ================= */
 const [D, TD] = await Promise.all(["/lesson-data/arch.json", "/lesson-data/tour.json"].map(u => fetch(u).then(r => r.json())));
+// recorded narration (scripts/make_tour_audio.py); missing files mean captions only
+const NARR = await fetch("/static/tour-audio/manifest.json").then(r => r.ok ? r.json() : null).catch(() => null);
+const narrNote = msg => { $("narrNote").textContent = msg; $("narrNote").hidden = !msg; };
 $("loading").remove();
 const L3 = D.layers[2];   // round 3, exported in full detail
 const dot = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
@@ -924,7 +930,9 @@ function sweepCard() {
 /* ================= timeline: one master clock, everything a function of it ================= */
 const wordsOf = s => s.split(/\s+/).filter(Boolean).length;
 const lineDur = s => Math.max(2.8, 0.8 + wordsOf(s) / 2.9);
-const Q_SLOT = 0.6, CH_LEAD = 1.2;
+const Q_SLOT = 0.6, CH_LEAD = 1.2, BREATH = 0.35;
+const CLIPS = {}; for (const c of NARR?.lines || []) CLIPS[c.key] = c;
+let clipMissing = 0;
 const TRACKS = {};
 const track = name => TRACKS[name] ||= [];
 const RESET = { board: 1, pieces: PC.home, labels: null, outline: null, card: null, key: null, illus: null, arrows: null, meter: null, plates: 0, valley: null, curve: null, tower: null, grid: null, small: null, flight: null, side: null, stack: null, cubes: null, units: null, maps: null };
@@ -937,12 +945,18 @@ let T_END = 0;
     ch.t0 = t; ch.i = ci;
     for (const k in RESET) if (!(k in (ch.lines[0].set || {}))) track(k).push({ t, v: RESET[k], d: DUR[k] ?? 0.8 });
     t += CH_LEAD;
+    let nk = 0;
     for (const ln of ch.lines) {
       if (ln.q) { ln.q.t = t; ln.q.ch = ci; ln.t = t; ln.dur = Q_SLOT; ln.ch = ci; QUESTIONS.push(ln.q); LINES.push(ln); t += Q_SLOT; continue; }
-      ln.t = t; ln.dur = lineDur(ln.text); ln.ch = ci; LINES.push(ln);
-      const put = (at, set) => { for (const k in set) { const v = set[k], o = v && typeof v === "object" && "k" in v && !Array.isArray(v) ? v : { k: v }; track(k).push({ t: at, v: o.k, d: o.d ?? DUR[k] ?? 1.1 }); } };
+      const c = CLIPS[`${ch.id}-${String(++nk).padStart(2, "0")}`];
+      ln.audio = c && c.text === ln.text ? { file: c.file, dur: c.duration } : null;   // stale text: captions only for this line
+      if (NARR && !ln.audio) clipMissing++;
+      // a line lasts at least its recording plus a breath; its own animations stretch with it
+      const base = lineDur(ln.text), k = ln.audio ? Math.max(1, (ln.audio.dur + BREATH) / base) : 1;
+      ln.t = t; ln.dur = base * k; ln.ch = ci; LINES.push(ln);
+      const put = (at, set) => { for (const key in set) { const v = set[key], o = v && typeof v === "object" && "k" in v && !Array.isArray(v) ? v : { k: v }; track(key).push({ t: at, v: o.k, d: o.d != null ? o.d * k : DUR[key] ?? 1.1 }); } };
       put(ln === ch.lines[0] ? ch.t0 + 0.3 : t, ln.set);
-      for (const [dt, set] of ln.then) put(t + dt, set);
+      for (const [dt, set] of ln.then) put(t + dt * k, set);
       t += ln.dur;
     }
     t += 0.6; ch.t1 = t;
@@ -1029,19 +1043,19 @@ function renderAt(T) {
 let labelOp = 1;
 
 /* ================= player ================= */
-const PL = { T: Math.min(store.T || 0, T_END - 0.1), playing: false, rate: store.rate || 1, qOpen: null, camMode: "track", blend: null, spokenLine: null, voiceBusy: false, curLine: null, curCh: -1 };
+const PL = { T: Math.min(store.T || 0, T_END - 0.1), playing: false, rate: store.rate || 1, qOpen: null, camMode: "track", blend: null, curLine: null, curCh: -1 };
 function setPlaying(on) {
   if (on && PL.qOpen) return;
   if (on && PL.T >= T_END - 0.05) PL.T = 0;
   PL.playing = on;
   if (on && PL.camMode === "user") { PL.blend = { from: poseNow(), t0: performance.now() }; PL.camMode = "blend"; }
-  if (!on) { speechSynthesis.cancel(); PL.voiceBusy = false; PL.spokenLine = null; }
+  if (!on) audio.pause();
   drawPlayBtn(); store.T = PL.T; save();
 }
 function drawPlayBtn() { $("bPlay").innerHTML = PL.playing ? `<svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z" fill="currentColor"/></svg>` : `<svg width="16" height="16" viewBox="0 0 16 16"><path d="M3.5 2v12l10-6z" fill="currentColor"/></svg>`; $("bPlay").setAttribute("aria-label", PL.playing ? "Pause (space)" : "Play (space)"); }
 function seek(T, { keepPlaying = true } = {}) {
   PL.T = Math.max(0, Math.min(T_END - 0.01, T)); closeQuestion();
-  speechSynthesis.cancel(); PL.voiceBusy = false; PL.spokenLine = null;
+  audio.pause();   // the next frame restarts the clip at the new offset
   if (!keepPlaying) setPlaying(false);
   store.T = PL.T; save();
 }
@@ -1052,18 +1066,16 @@ function nextChapter() { const ch = chapterAt(PL.T); if (ch.i < CHAPTERS.length 
 /* questions */
 let qTimer = null;
 function openQuestion(q) {
-  PL.qOpen = q; PL.playing = false; drawPlayBtn(); speechSynthesis.cancel(); PL.voiceBusy = false;
+  PL.qOpen = q; PL.playing = false; drawPlayBtn(); audio.pause();
   const box = $("q"); box.classList.add("on");
   if (q.write) {
     box.innerHTML = `<div class="lbl">Your turn</div><p class="ask">${q.ask}</p><textarea id="qTa" placeholder="Pawn turns the board into...">${store.mine || ""}</textarea><div class="go on"><button id="qDone">Save, then show one way to say it</button></div>`;
     $("qDone").onclick = () => { store.mine = $("qTa").value; store.answers[q.id] = "written"; save(); continueAfter(q); };
     setTimeout(() => $("qTa").focus(), 50);
-    if (store.voice) speak(q.ask);
     return;
   }
   box.innerHTML = `<div class="lbl">Quick question</div><p class="ask">${q.ask}</p><div class="opts">${q.opts.map((o, i) => `<button class="opt" data-i="${i}"><kbd>${i + 1}</kbd><span>${o}</span></button>`).join("")}</div><p class="res" id="qRes"></p><div class="go" id="qGo"><button id="qCont">Continue</button><div class="tm"><i id="qTm"></i></div></div>`;
   box.querySelectorAll(".opt").forEach(b => b.onclick = () => answer(+b.dataset.i));
-  if (store.voice) speak(q.ask);
 }
 function answer(i) {
   const q = PL.qOpen; if (!q || q.write || $("q").dataset.done === "1") return;
@@ -1071,31 +1083,35 @@ function answer(i) {
   $("q").querySelectorAll(".opt").forEach(b => { const j = +b.dataset.i; b.disabled = true; if (j === q.right) b.classList.add("right"); else if (j === i) b.classList.add("wrong"); });
   const res = $("qRes"); res.textContent = i === q.right ? q.yes : q.no; res.classList.add("on"); $("qGo").classList.add("on");
   $("qCont").onclick = () => continueAfter(q); $("qCont").focus();
-  if (store.voice) speak(res.textContent);
   const wait = REDUCE ? 6000 : 5200, t0 = performance.now();
-  clearInterval(qTimer); qTimer = setInterval(() => { const u = (performance.now() - t0) / wait; const bar = $("qTm"); if (bar) bar.style.width = (100 * Math.min(1, u)) + "%"; if (u >= 1 && !(store.voice && speechSynthesis.speaking)) continueAfter(q); }, 50);
+  clearInterval(qTimer); qTimer = setInterval(() => { const u = (performance.now() - t0) / wait; const bar = $("qTm"); if (bar) bar.style.width = (100 * Math.min(1, u)) + "%"; if (u >= 1) continueAfter(q); }, 50);
   renderTimeline();
 }
 function closeQuestion() { clearInterval(qTimer); PL.qOpen = null; $("q").classList.remove("on"); $("q").dataset.done = ""; $("q").innerHTML = ""; }
 function continueAfter(q) { closeQuestion(); PL.T = q.t + 0.02; renderTimeline(); setPlaying(true); }
 
-/* voice */
-let VOICE = null;
-function pickVoice() {
-  const vs = speechSynthesis.getVoices().filter(v => /^en(-|_|$)/i.test(v.lang));
-  const pref = [/(Ava|Samantha|Allison|Serena|Evan|Zoe|Nathan).*(Premium|Enhanced)/i, /(Premium|Enhanced)/i, /Natural/i, /Google US English/i, /Google UK English Female/i, /^(Samantha|Daniel|Karen|Moira|Ava)$/i, /en-US/i];
-  for (const re of pref) { const v = vs.find(v => re.test(v.name) || re.test(v.lang)); if (v) return v; }
-  return vs[0] || null;
+/* narration: one recorded clip per caption line, following the master clock */
+const audio = new Audio(); audio.preservesPitch = true;
+const urls = {};   // fetched as blobs: blob URLs seek precisely without HTTP range support
+const clipURL = f => urls[f] ||= fetch("/static/tour-audio/" + f).then(r => r.ok ? r.blob() : Promise.reject(r.status))
+  .then(b => URL.createObjectURL(b)).catch(() => { narrNote("Narration audio missing: captions only"); return null; });
+let clipLine = null, clipReady = false;
+function syncAudio(ln) {
+  const off = ln ? PL.T - ln.t : 0;
+  if (!(store.narr && PL.playing && !PL.qOpen && ln && ln.audio && off < ln.audio.dur - 0.08)) { if (!audio.paused) audio.pause(); return; }
+  if (clipLine !== ln) {
+    clipLine = ln; clipReady = false; audio.pause();
+    clipURL(ln.audio.file).then(u => { if (clipLine === ln && u) { audio.src = u; clipReady = true; } });
+    const nx = LINES.slice(LINES.indexOf(ln) + 1).find(l => l.audio); if (nx) clipURL(nx.audio.file);   // prefetch
+    return;
+  }
+  if (!clipReady) return;
+  audio.playbackRate = PL.rate;
+  if (audio.paused) { audio.currentTime = off; audio.play().catch(() => {}); }
+  else if (Math.abs(audio.currentTime - off) > 0.25) audio.currentTime = off;
 }
-speechSynthesis.onvoiceschanged = () => { VOICE = pickVoice(); };
-VOICE = pickVoice();
-const sayify = s => s.replace(/Bxe7/g, "bishop takes e7").replace(/→/g, " to ").replace(/−/g, "minus ").replace(/×/g, " times ").replace(/README/g, "read-me").replace(/AdamW/g, "Adam W").replace(/\bMLP\b/g, "M L P").replace(/\bGAB\b/g, "gab").replace(/LayerNorm/g, "layer norm").replace(/(\d)M\b/g, "$1 million");
-function speak(text, onend) {
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(sayify(text)); if (VOICE) u.voice = VOICE; u.rate = 1.02 * PL.rate; u.pitch = 1;
-  u.onend = u.onerror = () => { PL.voiceBusy = false; onend && onend(); };
-  PL.voiceBusy = true; speechSynthesis.speak(u);
-}
+if (!NARR) narrNote("Recorded narration not found: captions only");
+else if (clipMissing) narrNote(`${clipMissing} lines have no matching recording: captions only for those`);
 
 /* ================= camera control: track, user, or blending back ================= */
 controls.addEventListener("start", () => { if (PL.playing) setPlaying(false); PL.camMode = "user"; PL.blend = null; });
@@ -1129,12 +1145,12 @@ $("tl").addEventListener("pointerup", endScrub); $("tl").addEventListener("point
 $("tl").addEventListener("keydown", e => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); e.stopPropagation(); seek(PL.T + (e.key === "ArrowLeft" ? -5 : 5)); } });
 $("bPlay").onclick = () => setPlaying(!PL.playing);
 $("bPrev").onclick = prevChapter; $("bNext").onclick = nextChapter;
-function setRate(r) { PL.rate = store.rate = r; save(); document.querySelectorAll("#speed button").forEach(b => b.classList.toggle("on", +b.dataset.r === r)); }
+function setRate(r) { PL.rate = store.rate = r; save(); audio.playbackRate = r; document.querySelectorAll("#speed button").forEach(b => b.classList.toggle("on", +b.dataset.r === r)); }
 document.querySelectorAll("#speed button").forEach(b => b.onclick = () => setRate(+b.dataset.r));
 function setCC(on) { store.cc = on; save(); $("cc").classList.toggle("off", !on); $("bCC").classList.toggle("on", on); }
 function setTx(on) { store.tx = on; save(); document.body.classList.toggle("tx-open", on); $("bTx").classList.toggle("on", on); resize(); renderTimeline(); txChapter = -1; }
-function setVoice(on) { store.voice = on; save(); $("bVoice").classList.toggle("on", on); if (!on) { speechSynthesis.cancel(); PL.voiceBusy = false; } PL.spokenLine = null; }
-$("bCC").onclick = () => setCC(!store.cc); $("bTx").onclick = () => setTx(!store.tx); $("bVoice").onclick = () => setVoice(!store.voice);
+function setNarr(on) { store.narr = on; save(); $("bVoice").classList.toggle("on", on); if (!on) audio.pause(); }
+$("bCC").onclick = () => setCC(!store.cc); $("bTx").onclick = () => setTx(!store.tx); $("bVoice").onclick = () => setNarr(!store.narr);
 let txChapter = -1, txLine = null;
 function renderTranscript(ch, ln) {
   if (!store.tx) return;
@@ -1187,7 +1203,7 @@ function startPlay() { $("start").hidden = true; setPlaying(true); }
 }
 
 /* ================= loop ================= */
-setCC(store.cc); setTx(store.tx); setVoice(store.voice); setRate(PL.rate); drawPlayBtn();
+setCC(store.cc); setTx(store.tx); setNarr(store.narr); setRate(PL.rate); drawPlayBtn();
 const clock = new THREE.Clock(); let frames = 0, fpsT = 0, saveT = 0; window.__fps = 0;
 function loop() {
   requestAnimationFrame(loop);
@@ -1197,15 +1213,13 @@ function loop() {
     const q = QUESTIONS.find(q => q.t > PL.T && q.t <= nT && store.answers[q.id] == null);
     if (q) { PL.T = q.t; openQuestion(q); }
     else {
-      const cur = lineAt(PL.T);   // with voice on, wait at the end of a line until the voice has finished it
-      if (store.voice && PL.voiceBusy && cur && nT >= cur.t + cur.dur - 0.05) nT = Math.max(PL.T, cur.t + cur.dur - 0.05);
       PL.T = Math.min(T_END, nT);
       if (PL.T >= T_END) setPlaying(false);
     }
     saveT += dt; if (saveT > 2) { saveT = 0; store.T = PL.T; save(); }
   }
   const { ch, ln } = renderAt(PL.T);
-  if (store.voice && PL.playing && ln && !ln.q && PL.spokenLine !== ln) { PL.spokenLine = ln; speak(ln.text); }
+  syncAudio(ln && !ln.q ? ln : null);
   if (ch.i !== PL.curCh) { PL.curCh = ch.i; }
   renderTranscript(ch, ln);
   // camera
@@ -1226,7 +1240,7 @@ function loop() {
 }
 resize(); renderTimeline(); loop();
 addEventListener("resize", renderTimeline);
-window.__tour = { seek: T => seek(T), play: () => setPlaying(true), pause: () => setPlaying(false), answer, PL, CHAPTERS, QUESTIONS, LINES, T_END, startPlay, store };
+window.__tour = { seek: T => seek(T), play: () => setPlaying(true), pause: () => setPlaying(false), answer, PL, CHAPTERS, QUESTIONS, LINES, T_END, startPlay, store, audio };
 </script>
 </body>
 </html>

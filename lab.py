@@ -470,7 +470,7 @@ class Handler(BaseHTTPRequestHandler):
                 path = os.path.normpath(os.path.join(ROOT, u.path.lstrip("/")))
                 if not path.startswith(os.path.join(ROOT, "static") + os.sep) or not os.path.isfile(path):
                     return self.send(404, {"error": "not found"})
-                ctype = {".svg": "image/svg+xml", ".png": "image/png"}.get(os.path.splitext(path)[1], "application/octet-stream")
+                ctype = {".svg": "image/svg+xml", ".png": "image/png", ".mp3": "audio/mpeg", ".json": "application/json"}.get(os.path.splitext(path)[1], "application/octet-stream")
                 with open(path, "rb") as f:
                     return self.send(200, f.read(), ctype)
             if u.path == "/play":
