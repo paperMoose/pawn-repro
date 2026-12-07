@@ -26,6 +26,7 @@ class Config:
     templates: int = 16
     gab_squeeze: int = 4  # per-square channels kept when compressing the board
     gab_hidden: int = 32
+    gab_static: bool = False  # True: a fixed learned template mix per layer and head, no board reader
     move_rank: int = 32
 
 
@@ -47,14 +48,21 @@ class GAB(nn.Module):
 
     def __init__(self, c: Config):
         super().__init__()
+        self.heads, self.t, self.static = c.heads, c.templates, c.gab_static
+        if c.gab_static:
+            self.static_mix = mx.random.normal((c.heads, c.templates)) * 0.1
+            return
         self.squeeze = nn.Linear(c.width, c.gab_squeeze, bias=False)
         self.hidden = nn.Linear(64 * c.gab_squeeze, c.gab_hidden, bias=False)
         self.mix = nn.Linear(c.gab_hidden, c.heads * c.templates, bias=False)
         self.mix.weight = self.mix.weight * 0.1
-        self.heads, self.t = c.heads, c.templates
 
     def __call__(self, x, templates):
         B = x.shape[0]
+        if self.static:
+            w = mx.broadcast_to(self.static_mix.astype(x.dtype), (B, self.heads, self.t))
+            t = templates.astype(x.dtype).reshape(self.t, 64 * 64)
+            return (w @ t).reshape(B, self.heads, 64, 64)
         z = lin(self.squeeze, x).reshape(B, -1)
         z = nn.silu(lin(self.hidden, z))
         w = lin(self.mix, z).reshape(B, self.heads, self.t)

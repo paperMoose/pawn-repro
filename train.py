@@ -60,7 +60,7 @@ def schedule(peak, total, decay_frac=0.25):
 def is_muon(path, w, gab_opt="muon"):
     if gab_opt == "adam" and ".gab." in path:
         return False
-    return path.startswith("blocks") and w.ndim == 2 and "norm" not in path
+    return path.startswith("blocks") and w.ndim == 2 and "norm" not in path and "static_mix" not in path
 
 
 def validate(model, val, batch=4096):
