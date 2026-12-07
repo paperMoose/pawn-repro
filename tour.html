@@ -1,0 +1,1232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The whole Pawn story: an interactive video</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --ink: #1b2422; --pos: #eea23c; --neg: #4a9de0; --brass: #c9a46a;
+  --felt: #22302c; --felt-2: #121a18; --on: #e9ece6; --on-2: #a7b3ae; --on-3: #74827c;
+  --glass: rgba(14,20,18,.82); --line: rgba(233,236,230,.16);
+  --serif: "Newsreader", Georgia, serif; --sans: "IBM Plex Sans", -apple-system, system-ui, sans-serif;
+  --bar-h: 58px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body { background: var(--felt-2); color: var(--on); font: 15px/1.5 var(--sans); }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+#stage { position: fixed; inset: 0; background: radial-gradient(120% 90% at 50% 38%, #2b3a36 0%, var(--felt) 45%, var(--felt-2) 100%); }
+#stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+#stage canvas:active { cursor: grabbing; }
+
+/* top strip */
+.top { position: fixed; left: 20px; top: 14px; right: 20px; display: flex; align-items: baseline; gap: 14px; pointer-events: none; z-index: 4; }
+.top a { pointer-events: auto; color: var(--on-2); font-size: 13px; text-decoration: none; }
+.top a:hover { color: var(--on); }
+.top .chn { font-size: 13px; color: var(--on-3); font-variant-numeric: tabular-nums; }
+.top .cht { font: 500 21px/1.2 var(--serif); letter-spacing: -0.005em; }
+.illus { position: fixed; left: 50%; top: 14px; transform: translateX(-50%); z-index: 4; font: 500 12px/1 var(--sans); letter-spacing: .02em; color: #1b2422; background: #e8d9b5; padding: 6px 10px; border-radius: 99px; opacity: 0; transition: opacity .3s; pointer-events: none; white-space: nowrap; }
+.illus.on { opacity: 1; }
+.key { position: fixed; right: 20px; top: 16px; width: 210px; font: 12px/1.3 var(--sans); color: var(--on-2); pointer-events: none; text-align: right; z-index: 3; transition: opacity .3s; }
+.key .bar { height: 8px; border-radius: 2px; margin: 6px 0 4px; background: linear-gradient(90deg, var(--neg), #323d3a 50%, var(--pos)); }
+.key .ends { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; margin: 0 6px 0 10px; }
+
+/* facts card */
+.card { position: fixed; left: 20px; top: 54px; max-width: 360px; z-index: 3; font: 14px/1.55 var(--sans); color: var(--on); background: var(--glass); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; font-variant-numeric: tabular-nums; pointer-events: none; opacity: 0; transition: opacity .35s; }
+.card.on { opacity: 1; }
+.card .d { color: var(--on-2); font-size: 13px; }
+.card b { font-weight: 600; }
+.card .eq { font: 500 26px/1.3 var(--serif); margin: 2px 0; }
+.card .eq .p { color: var(--pos); }
+.card table { border-collapse: collapse; font-size: 13px; }
+.card td, .card th { padding: 1px 12px 1px 0; text-align: right; white-space: nowrap; }
+.card th { font-weight: 500; color: var(--on-2); }
+.card td:first-child, .card th:first-child { text-align: left; }
+.card .st { font-size: 12px; color: var(--on-2); }
+.card .st.run { color: var(--pos); }
+
+/* slate */
+.slate { position: fixed; left: 0; right: 0; top: 30%; text-align: center; pointer-events: none; z-index: 3; opacity: 0; }
+.slate .n { font: 500 13px var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--brass); }
+.slate .t { font: 500 54px/1.05 var(--serif); letter-spacing: -0.02em; margin-top: 8px; text-shadow: 0 2px 24px rgba(0,0,0,.6); }
+
+/* captions */
+.cc { position: fixed; left: 50%; bottom: calc(var(--bar-h) + 14px); transform: translateX(-50%); width: min(900px, calc(100vw - 40px)); z-index: 4; text-align: center; pointer-events: none; }
+.cc span { display: inline; font: 400 22px/1.5 var(--serif); color: #f4f1e8; background: rgba(12,17,15,.8); padding: 4px 12px; border-radius: 6px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.cc.off { display: none; }
+body.tx-open .cc { left: calc(50% - 180px); width: min(800px, calc(100vw - 420px)); }
+
+/* question */
+.q { position: fixed; left: 50%; bottom: calc(var(--bar-h) + 18px); transform: translateX(-50%); width: min(620px, calc(100vw - 40px)); z-index: 6; background: #f2efe6; color: var(--ink); border-radius: 10px; padding: 18px 20px 16px; box-shadow: 0 14px 44px rgba(0,0,0,.5); display: none; }
+.q.on { display: block; }
+.q .lbl { font: 600 12px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: #8a6a2a; margin-bottom: 6px; }
+.q .ask { font: 500 21px/1.35 var(--serif); margin: 0 0 12px; }
+.q .opts { display: flex; flex-direction: column; gap: 7px; }
+.q .opt { text-align: left; padding: 10px 14px; border-radius: 7px; border: 1px solid #cfd4cc; background: #fbfaf6; font: 15.5px/1.4 var(--sans); color: var(--ink); cursor: pointer; display: flex; gap: 10px; }
+.q .opt kbd { font: 600 12px var(--sans); color: #85908c; border: 1px solid #cfd4cc; border-radius: 4px; padding: 1px 6px; height: fit-content; }
+.q .opt:hover:not(:disabled) { border-color: #4c5854; }
+.q .opt:disabled { cursor: default; opacity: .55; }
+.q .opt.right { border-color: #2f7d4f; box-shadow: inset 0 0 0 1px #2f7d4f; opacity: 1; background: #eef6ef; }
+.q .opt.wrong { border-color: #b3542e; box-shadow: inset 0 0 0 1px #b3542e; opacity: 1; }
+.q .res { font: 500 17px/1.45 var(--serif); margin: 12px 0 0; display: none; }
+.q .res.on { display: block; }
+.q .go { margin-top: 12px; display: none; align-items: center; gap: 12px; }
+.q .go.on { display: flex; }
+.q .go button { padding: 8px 14px; border-radius: 6px; border: 1px solid var(--ink); background: var(--ink); color: #f2efe6; font: 500 14px var(--sans); cursor: pointer; }
+.q .go .tm { flex: 1; height: 3px; background: #d8dcd4; border-radius: 2px; overflow: hidden; }
+.q .go .tm i { display: block; height: 100%; width: 0; background: #8a6a2a; }
+.q textarea { width: 100%; min-height: 110px; padding: 10px 12px; border-radius: 6px; border: 1px solid #cfd4cc; background: #fbfaf6; font: 17px/1.5 var(--serif); color: var(--ink); resize: vertical; }
+
+/* transcript */
+.tx { position: fixed; right: 0; top: 0; bottom: var(--bar-h); width: 360px; z-index: 5; background: rgba(14,20,18,.94); border-left: 1px solid var(--line); padding: 54px 18px 18px; overflow-y: auto; display: none; }
+body.tx-open .tx { display: block; }
+.tx h3 { font: 500 19px/1.2 var(--serif); margin: 0 0 12px; }
+.tx p { margin: 0 0 4px; padding: 6px 8px; border-radius: 6px; font: 15px/1.5 var(--serif); color: var(--on-2); cursor: pointer; }
+.tx p:hover { background: rgba(233,236,230,.06); }
+.tx p.now { color: var(--on); background: rgba(238,162,60,.13); }
+.tx p.qq { font: italic 15px/1.5 var(--serif); color: var(--brass); }
+.tx p .ts { font: 11.5px var(--sans); color: var(--on-3); margin-right: 8px; font-variant-numeric: tabular-nums; }
+
+/* control bar */
+.bar { position: fixed; left: 0; right: 0; bottom: 0; height: var(--bar-h); z-index: 7; display: flex; align-items: center; gap: 8px; padding: 0 14px; background: linear-gradient(rgba(10,14,13,.6), rgba(10,14,13,.96)); border-top: 1px solid rgba(233,236,230,.08); }
+.cb { height: 34px; min-width: 34px; padding: 0 9px; border-radius: 6px; border: 1px solid transparent; background: none; color: var(--on); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font: 500 13px var(--sans); white-space: nowrap; }
+.cb:hover { background: rgba(233,236,230,.08); }
+.cb.on { background: rgba(233,236,230,.14); border-color: rgba(233,236,230,.22); }
+.cb svg { display: block; }
+.time { font: 13px var(--sans); color: var(--on-2); font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 92px; text-align: center; }
+.speed { display: inline-flex; border: 1px solid rgba(233,236,230,.18); border-radius: 6px; overflow: hidden; }
+.speed button { border: 0; background: none; color: var(--on-2); font: 500 12.5px var(--sans); padding: 0 8px; height: 30px; cursor: pointer; }
+.speed button.on { background: #ece4d2; color: var(--ink); }
+.tl { flex: 1; position: relative; height: 34px; cursor: pointer; touch-action: none; min-width: 120px; }
+.tl .segs { position: absolute; left: 0; right: 0; top: 14px; height: 6px; display: flex; gap: 3px; }
+.tl .seg { position: relative; height: 100%; background: rgba(233,236,230,.16); border-radius: 2px; overflow: hidden; }
+.tl .seg i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--pos); }
+.tl:hover .segs { top: 13px; height: 8px; }
+.tl .qm { position: absolute; top: 11px; width: 9px; height: 9px; transform: translateX(-50%) rotate(45deg); border: 1.5px solid #f2efe6; background: var(--felt-2); pointer-events: none; }
+.tl .qm.done { background: #f2efe6; }
+.tl .head { position: absolute; top: 9px; width: 16px; height: 16px; border-radius: 50%; background: #f2efe6; transform: translateX(-50%); box-shadow: 0 1px 5px rgba(0,0,0,.5); pointer-events: none; }
+.tl .hov { position: absolute; bottom: 38px; transform: translateX(-50%); background: #f2efe6; color: var(--ink); font: 12.5px/1.3 var(--sans); padding: 4px 8px; border-radius: 5px; white-space: nowrap; display: none; pointer-events: none; }
+.tl:hover .hov { display: block; }
+
+/* misc */
+.labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.lb { position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); white-space: nowrap; font: 500 12.5px/1.3 var(--sans); color: var(--on); background: rgba(18,26,24,.84); border: 1px solid rgba(233,236,230,.18); padding: 3px 7px; border-radius: 4px; font-variant-numeric: tabular-nums; text-align: center; }
+.lb.plain { background: none; border: none; color: var(--on-2); padding: 0; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
+.lb.big { font: 500 16px/1.3 var(--serif); padding: 4px 9px; }
+.lb.hl { border-color: rgba(238,162,60,.7); }
+.lb.tok { background: none; border: none; padding: 0; font: 600 17px var(--sans); color: #fbf1dc; text-shadow: 0 1px 3px rgba(0,0,0,.9); transform: translate(-50%, -50%); }
+.lb.tok.z { color: rgba(233,236,230,.42); font-weight: 400; }
+.lb.left { transform: translate(0, -50%); text-align: left; }
+.lb.right { transform: translate(-100%, -50%); text-align: right; }
+.lb.under { transform: translate(-50%, 0); }
+.tip { position: fixed; pointer-events: none; transform: translate(14px, -50%); font: 12.5px/1.4 var(--sans); background: #f2efe6; color: var(--ink); padding: 5px 9px; border-radius: 5px; box-shadow: 0 4px 14px rgba(0,0,0,.35); font-variant-numeric: tabular-nums; white-space: nowrap; display: none; z-index: 9; }
+.tip b { font-weight: 600; }
+.loading { position: fixed; inset: 0; display: grid; place-items: center; font: 15px var(--sans); color: var(--on-2); z-index: 10; }
+.start[hidden] { display: none; }
+.start { position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; background: radial-gradient(80% 70% at 50% 45%, rgba(18,26,24,.55), rgba(10,14,13,.9)); }
+.start .in { max-width: 560px; padding: 0 24px; text-align: center; }
+.start h1 { font: 500 46px/1.05 var(--serif); letter-spacing: -0.02em; margin: 0 0 14px; }
+.start p { font: 400 18px/1.55 var(--serif); color: var(--on-2); margin: 0 0 22px; }
+.start .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.start button { padding: 11px 20px; border-radius: 8px; border: 1px solid rgba(233,236,230,.35); background: none; color: var(--on); font: 500 15px var(--sans); cursor: pointer; }
+.start button.main { background: #f2efe6; color: var(--ink); border-color: #f2efe6; }
+.start .hint { margin-top: 18px; font: 13px/1.6 var(--sans); color: var(--on-3); }
+.start kbd, .help kbd { font: 600 11.5px var(--sans); border: 1px solid rgba(233,236,230,.3); border-radius: 4px; padding: 0 5px; }
+@media (max-width: 760px) { .key { display: none; } .speed button { padding: 0 5px; } .time { min-width: 0; } .cc span { font-size: 18px; } }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="labels" id="labels"></div>
+</div>
+<div class="loading" id="loading">Loading the model's numbers</div>
+<div class="top"><a href="/">Pawn lab</a><span class="chn" id="chn"></span><span class="cht" id="cht"></span></div>
+<div class="illus" id="illus"></div>
+<div class="key" id="key"></div>
+<div class="card" id="card"></div>
+<div class="slate" id="slate"><div class="n" id="slateN"></div><div class="t" id="slateT"></div></div>
+<div class="cc" id="cc"><span id="ccT"></span></div>
+<div class="q" id="q" role="dialog" aria-live="polite"></div>
+<aside class="tx" id="tx" aria-label="Transcript"></aside>
+<div class="tip" id="tip"></div>
+<div class="bar" id="bar">
+  <button class="cb" id="bPlay" aria-label="Play (space)" title="Play / pause (space)"></button>
+  <button class="cb" id="bPrev" aria-label="Previous chapter" title="Previous chapter (left arrow)"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 3h2v10H3zM14 3v10L6 8z" fill="currentColor"/></svg></button>
+  <button class="cb" id="bNext" aria-label="Next chapter" title="Next chapter (right arrow)"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M11 3h2v10h-2zM2 3v10l8-5z" fill="currentColor"/></svg></button>
+  <span class="time" id="time"></span>
+  <div class="tl" id="tl" role="slider" aria-label="Timeline" tabindex="0"><div class="segs" id="segs"></div><div id="qms"></div><div class="head" id="head"></div><div class="hov" id="hov"></div></div>
+  <div class="speed" id="speed"><button data-r="0.75">0.75×</button><button data-r="1">1×</button><button data-r="1.25">1.25×</button></div>
+  <button class="cb" id="bCC" title="Captions on screen">CC</button>
+  <button class="cb" id="bTx" title="Transcript panel">Transcript</button>
+  <button class="cb" id="bVoice" title="Read the captions aloud"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M2 6h3l4-3v10l-4-3H2z" fill="currentColor"/><path d="M11 5.5c1 .8 1 4.2 0 5M12.8 3.8c2 1.8 2 6.6 0 8.4" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round"/></svg>Voice</button>
+</div>
+<div class="start" id="start" hidden></div>
+
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.164.1/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.164.1/examples/jsm/" } }
+</script>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+const $ = id => document.getElementById(id);
+const FILES = "abcdefgh";
+const sqName = s => FILES[s % 8] + (Math.floor(s / 8) + 1);
+const REDUCE = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const KEY = "pawnTour1";
+const store = Object.assign({ T: 0, answers: {}, rate: 1, cc: true, voice: false, tx: false, mine: "" }, JSON.parse(localStorage.getItem(KEY) || "{}"));
+const save = () => localStorage.setItem(KEY, JSON.stringify(store));
+const G5 = 38, E7 = 52, E6 = 44, D8 = 59;
+const pct = (p, d = 1) => (100 * p).toFixed(d) + "%";
+const fmt = (v, d = 2) => (v < 0 ? "−" : "") + Math.abs(v).toFixed(d);
+const sgn = (v, d = 2) => (v < 0 ? "−" : "+") + Math.abs(v).toFixed(d);
+const big = n => n.toLocaleString("en-US");
+const clamp01 = x => Math.max(0, Math.min(1, x));
+const ease = u => u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2;
+
+/* ================= data: every number shown comes from these two files ================= */
+const [D, TD] = await Promise.all(["/lesson-data/arch.json", "/lesson-data/tour.json"].map(u => fetch(u).then(r => r.json())));
+$("loading").remove();
+const L3 = D.layers[2];   // round 3, exported in full detail
+const dot = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
+const norm = a => Math.sqrt(dot(a, a));
+const cos = (a, b) => dot(a, b) / (norm(a) * norm(b));
+const amax = a => { let m = -Infinity; for (const x of a) if (x > m) m = x; return m; };
+const amin = a => { let m = Infinity; for (const x of a) if (x < m) m = x; return m; };
+const argmax = a => { let j = 0; for (let i = 1; i < a.length; i++) if (a[i] > a[j]) j = i; return j; };
+function pscale(arrs, q = 0.98) {
+  const all = []; const walk = a => { if (typeof a === "number") all.push(Math.abs(a)); else for (const x of a) walk(x); }; walk(arrs);
+  all.sort((a, b) => a - b); return Math.max(1e-6, all[Math.floor(q * (all.length - 1))]);
+}
+const tagAt = l => l === 0 ? D.embed.sum : D.layers[l - 1].resid;
+
+const F = {};
+{
+  const raw = L3.raw_scores[0][G5], gab = L3.gab[0][G5], sc = L3.scores[0][G5], sh = L3.attn[0][G5];
+  F.rawTopSq = sqName(argmax(raw)); F.rawTop = fmt(raw[argmax(raw)]); F.rawE7 = fmt(raw[E7]); F.rawE6 = fmt(raw[E6]);
+  F.gabE7 = fmt(gab[E7]); F.gabE6 = fmt(gab[E6]); F.scE7 = fmt(sc[E7]); F.scD8 = fmt(sc[D8]); F.scE6 = fmt(sc[E6]);
+  F.shE7 = pct(sh[E7], 0); F.shD8 = pct(sh[D8], 0);
+  F.newsRatio = Math.round(100 * norm(L3.attn_out[G5]) / norm(D.layers[1].resid[G5])) + "%";
+  const H = L3.mlp_hidden[G5], hm = amax(H.map(Math.abs));
+  F.hiddenOff = Math.round(100 * H.filter(x => Math.abs(x) < 0.05 * hm).length / H.length) + "%";
+  const steps = D.g5_step_similarity, mid = steps.slice(1, 7);
+  F.sim1 = steps[0].toFixed(2); F.sim8 = steps[7].toFixed(2); F.midRange = amin(mid).toFixed(2) + " to " + amax(mid).toFixed(2);
+  F.legalN = D.legal.length; F.topP = pct(D.legal[0].p); F.h4P = pct(D.legal[1].p); F.win = pct(D.value.win);
+  F.topLogit = fmt(D.logits[G5 * 64 + E7]);
+  F.ptotal = big(D.params_total); F.mlpShare = pct(D.params.mlp / D.params_total, 0);
+  const R = TD.recipe; F.rMean = R.g5e7_mean.toFixed(3); F.rThis = R.g5e7.toFixed(3); F.rTweak = sgn(R.g5e7 - R.g5e7_mean, 3);
+  const top3 = [...R.per_map.keys()].sort((a, b) => R.per_map[b] - R.per_map[a]).slice(0, 3);
+  F.top3 = top3; F.top3txt = top3.map(t => R.per_map[t].toFixed(2)).join(" + "); F.top3sum = top3.reduce((a, t) => a + R.per_map[t], 0).toFixed(2);
+}
+const FD = TD.findings;
+const P = {
+  mine180: FD.repro["180m"][0], orig180: FD.repro["180m"][1], mine2: FD.repro["2m"][0], orig2: FD.repro["2m"][1],
+  fz: FD.freeze_180m, m20: FD.puzzles_20m.muon, a20: FD.puzzles_20m.adam,
+  uM: FD.units_20m.muon.reduce((a, b) => a + b, 0), uA: FD.units_20m.adam.reduce((a, b) => a + b, 0),
+  og: FD.original.puzzles,
+};
+const pp = v => (100 * v).toFixed(2) + "%";
+const TR = TD.train, lab1 = TD.lr_runs.lab_001, lab2 = TD.lr_runs.lab_002;
+const SC = TD.scaling, scDone = SC.filter(s => s.state === "done"), scRun = SC.find(s => s.state !== "done");
+const mil = n => (n / 1e6).toFixed(2).replace(/0$/, "") + " million";
+
+/* ================= the position ================= */
+const PIECES = [];
+{ let r = 7, f = 0; for (const c of D.fen.split(" ")[0]) { if (c === "/") { r--; f = 0; } else if (/\d/.test(c)) f += +c; else { PIECES.push({ s: r * 8 + f, t: c.toUpperCase(), w: c === c.toUpperCase() }); f++; } } }
+function tokensFor(flipped) {
+  const t = new Array(64).fill(0);
+  for (const p of PIECES) { const id = "PNBRQK".indexOf(p.t) + 1, ours = p.w !== flipped; t[flipped ? p.s ^ 56 : p.s] = ours ? id : id + 6; }
+  return t;
+}
+console.assert(tokensFor(false).every((x, i) => x === D.tokens[i]), "token rule mismatch");
+const SQ = s => [(s % 8) - 3.5, 3.5 - Math.floor(s / 8)];
+
+/* ================= renderer ================= */
+const stage = $("stage");
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+stage.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.55;
+const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 400);
+camera.position.set(8, 8, 8);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = 0.08; controls.enablePan = false; controls.minDistance = 2; controls.maxDistance = 80; controls.maxPolarAngle = 1.55;
+const keyLight = new THREE.DirectionalLight(0xfff0dc, 2.4);
+keyLight.position.set(-7, 16, 9); keyLight.castShadow = true; keyLight.shadow.mapSize.set(2048, 2048);
+Object.assign(keyLight.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 60 }); keyLight.shadow.bias = -0.0004; keyLight.shadow.normalBias = 0.02;
+scene.add(keyLight);
+const rim = new THREE.DirectionalLight(0xbcd4ff, 0.7); rim.position.set(8, 6, -10); scene.add(rim);
+
+/* ================= wood board (from lesson-arch) ================= */
+function wood(ctx, x, y, w, h, base, line, seed, vertical) {
+  let s = seed; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
+  ctx.fillStyle = base; ctx.fillRect(x, y, w, h);
+  const n = 26 + Math.floor(r() * 10);
+  for (let i = 0; i < n; i++) {
+    const off = r() * (vertical ? w : h), amp = 2 + r() * 5, fr = 0.01 + r() * 0.02, ph = r() * 6;
+    ctx.strokeStyle = line; ctx.globalAlpha = 0.05 + r() * 0.12; ctx.lineWidth = 0.6 + r() * 2.2; ctx.beginPath();
+    for (let t = 0; t <= (vertical ? h : w); t += 4) { const d = off + Math.sin(t * fr + ph) * amp + Math.sin(t * fr * 3.1 + ph) * amp * 0.3; vertical ? ctx.lineTo(x + d, y + t) : ctx.lineTo(x + t, y + d); }
+    ctx.stroke();
+  }
+  ctx.restore(); ctx.globalAlpha = 1;
+}
+function canvasTex(size, draw) { const c = document.createElement("canvas"); c.width = c.height = size; draw(c.getContext("2d")); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
+const walnut = new THREE.MeshStandardMaterial({ color: 0x3b2417, roughness: 0.55 });
+const boardG = new THREE.Group(); scene.add(boardG);
+{
+  const top = canvasTex(1024, g => { for (let s = 0; s < 64; s++) { const f = s % 8, r = Math.floor(s / 8), light = (f + r) % 2 === 1; wood(g, f * 128, (7 - r) * 128, 128, 128, light ? "#d9bd8c" : "#6f462a", light ? "#9c7646" : "#2e1a0e", 7 + s * 13, !light); } });
+  const fr = canvasTex(1152, g => {
+    wood(g, 0, 0, 1152, 1152, "#3f2617", "#1b0e06", 99, false);
+    g.fillStyle = "#c9a46a"; g.font = "500 34px IBM Plex Sans, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    for (let i = 0; i < 8; i++) { g.fillText(FILES[i], 128 + i * 128, 1152 - 32); g.fillText(String(i + 1), 32, 1152 - 128 - i * 128); }
+  });
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(9, 0.36, 9), [walnut, walnut, new THREE.MeshPhysicalMaterial({ map: fr, roughness: 0.42, clearcoat: 0.6, clearcoatRoughness: 0.3 }), walnut, walnut, walnut]);
+  frame.position.y = -0.2; frame.receiveShadow = true; frame.castShadow = true; boardG.add(frame);
+  const sq = new THREE.Mesh(new THREE.BoxGeometry(8, 0.06, 8), [walnut, walnut, new THREE.MeshPhysicalMaterial({ map: top, roughness: 0.38, clearcoat: 0.7, clearcoatRoughness: 0.22 }), walnut, walnut, walnut]);
+  sq.position.y = -0.03; sq.receiveShadow = true; boardG.add(sq);
+  const sh = canvasTex(256, g => { const gr = g.createRadialGradient(128, 128, 30, 128, 128, 128); gr.addColorStop(0, "rgba(0,0,0,.55)"); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); });
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(15, 15), new THREE.MeshBasicMaterial({ map: sh, transparent: true, depthWrite: false }));
+  shadow.rotation.x = -Math.PI / 2; shadow.position.y = -0.4; boardG.add(shadow);
+}
+
+/* ================= pieces: lathe profiles, extruded knight (from lesson-arch) ================= */
+const ivory = new THREE.MeshPhysicalMaterial({ color: 0xf0e6d0, roughness: 0.3, clearcoat: 0.5, clearcoatRoughness: 0.25, sheen: 0.3, sheenColor: 0xffffff, transparent: true });
+const ebony = new THREE.MeshPhysicalMaterial({ color: 0x2b1b12, roughness: 0.3, clearcoat: 0.9, clearcoatRoughness: 0.15, transparent: true });
+const V2 = (x, y) => new THREE.Vector2(x, y);
+const arc = (cx, cy, rx, ry, a0, a1, n) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [cx + rx * Math.cos(a), cy + ry * Math.sin(a)]; });
+const BASE = [[0, 0], [0.34, 0], [0.355, 0.025], [0.35, 0.06], [0.31, 0.085], [0.315, 0.105], [0.28, 0.125]];
+const lathe = pts => { const g = new THREE.LatheGeometry(pts.map(p => V2(Math.max(0, p[0]), p[1])), 48); g.computeVertexNormals(); return g; };
+const PROFILE = {
+  P: [...BASE, [0.21, 0.16], [0.15, 0.23], [0.115, 0.34], [0.175, 0.365], [0.175, 0.39], [0.08, 0.405], ...arc(0, 0.52, 0.13, 0.13, -1.1, Math.PI / 2, 16)],
+  R: [...BASE, [0.235, 0.17], [0.2, 0.26], [0.185, 0.52], [0.235, 0.55], [0.235, 0.58], [0.215, 0.6], [0.23, 0.62], [0.23, 0.74], [0.165, 0.74], [0.165, 0.69], [0, 0.69]],
+  B: [...BASE, [0.21, 0.165], [0.15, 0.25], [0.105, 0.47], [0.175, 0.495], [0.175, 0.52], [0.09, 0.54], ...arc(0, 0.68, 0.135, 0.17, -1.15, Math.PI / 2, 18)],
+  Q: [...BASE, [0.23, 0.17], [0.165, 0.27], [0.115, 0.58], [0.195, 0.61], [0.195, 0.64], [0.12, 0.665], [0.15, 0.75], [0.215, 0.88], [0.16, 0.865], [0.09, 0.88], [0, 0.89]],
+  K: [...BASE, [0.235, 0.17], [0.17, 0.28], [0.125, 0.62], [0.205, 0.65], [0.205, 0.68], [0.13, 0.705], [0.17, 0.82], [0.195, 0.92], [0, 0.94]],
+  N: [...BASE, [0.24, 0.16], [0.24, 0.175], [0, 0.175]],
+};
+const GEO = {}; for (const k in PROFILE) GEO[k] = lathe(PROFILE[k]);
+const knightHead = (() => {
+  const pts = [[-0.22, 0.12], [0.19, 0.12], [0.15, 0.27], [0.09, 0.37], [0.15, 0.45], [0.29, 0.5], [0.34, 0.56], [0.32, 0.63], [0.2, 0.7], [0.12, 0.79], [0.07, 0.88], [0.03, 0.81], [-0.04, 0.9], [-0.11, 0.79], [-0.19, 0.63], [-0.245, 0.45], [-0.26, 0.28]];
+  const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([x, y]) => V2(x, y))), { depth: 0.16, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.035, bevelSegments: 4, curveSegments: 8 });
+  g.translate(0, 0, -0.08); g.computeVertexNormals(); return g;
+})();
+const sphere = new THREE.SphereGeometry(1, 20, 14);
+const merlon = new THREE.BoxGeometry(0.09, 0.07, 0.06), crossV = new THREE.BoxGeometry(0.05, 0.2, 0.05), crossH = new THREE.BoxGeometry(0.15, 0.05, 0.05);
+function makePiece(t) {
+  const g = new THREE.Group(); g.knight = null;
+  const put = (geo, x = 0, y = 0, z = 0, s = 1) => { const me = new THREE.Mesh(geo, ivory); me.position.set(x, y, z); me.scale.setScalar(s); me.castShadow = me.receiveShadow = true; g.add(me); return me; };
+  put(GEO[t]);
+  if (t === "N") g.knight = put(knightHead);
+  if (t === "R") for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; put(merlon, Math.cos(a) * 0.2, 0.775, Math.sin(a) * 0.2).rotation.y = -a; }
+  if (t === "B") put(sphere, 0, 0.87, 0, 0.042);
+  if (t === "Q") { put(sphere, 0, 0.93, 0, 0.055); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; put(sphere, Math.cos(a) * 0.2, 0.89, Math.sin(a) * 0.2, 0.026); } }
+  if (t === "K") { put(crossV, 0, 1.03, 0); put(crossH, 0, 1.05, 0); }
+  return g;
+}
+const piecesG = new THREE.Group(); scene.add(piecesG);
+for (const p of PIECES) { p.g = makePiece(p.t); piecesG.add(p.g); p.white = null; }
+function setPieceSide(p, white) {
+  if (p.white === white) return; p.white = white;
+  p.g.traverse(o => { if (o.isMesh) o.material = white ? ivory : ebony; });
+  if (p.g.knight) p.g.knight.rotation.y = white ? Math.PI - 0.5 : Math.PI + 0.5;
+}
+
+/* ================= cells: one box per real number ================= */
+const lin = hex => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
+const POS = lin(0xf2a43a), NEG = lin(0x3f9be6), ZERO = lin(0x323d3a);
+function valRGB(v, s, out, o) {
+  const t = Math.min(1, Math.abs(v) / s), e = Math.pow(t, 0.7), c = v >= 0 ? POS : NEG;
+  out[o] = ZERO[0] + (c[0] - ZERO[0]) * e; out[o + 1] = ZERO[1] + (c[1] - ZERO[1]) * e; out[o + 2] = ZERO[2] + (c[2] - ZERO[2]) * e;
+}
+function cellMat(glow) {
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.5, metalness: 0 });
+  m.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\n#ifdef USE_COLOR\n totalEmissiveRadiance += vColor.rgb * ${glow.toFixed(2)};\n#endif`); };
+  m.customProgramCacheKey = () => "cell" + glow;
+  return m;
+}
+const BOX = new THREE.BoxGeometry(1, 1, 1);
+
+/* A layout is a full target state for one block: position, size and colour of every cell.
+   The timeline only ever says "be in layout X by now"; the block renders the blend between
+   the previous layout and the current one, so any time on the clock draws the same picture. */
+let layoutId = 0;
+function layout(n) { return { id: ++layoutId, n, p: new Float32Array(n * 3), s: new Float32Array(n * 3), c: new Float32Array(n * 3), val: new Float32Array(n), delay: null, maxD: 0, arc: 0, info: null }; }
+function lset(L, i, x, y, z, sx, sy, sz, v, s) { const o = i * 3; L.p[o] = x; L.p[o + 1] = y; L.p[o + 2] = z; L.s[o] = sx; L.s[o + 1] = sy; L.s[o + 2] = sz; valRGB(v, s, L.c, o); L.val[i] = v; }
+function lrgb(L, i, x, y, z, sx, sy, sz, c, v = 0) { const o = i * 3; L.p[o] = x; L.p[o + 1] = y; L.p[o + 2] = z; L.s[o] = sx; L.s[o + 1] = sy; L.s[o + 2] = sz; L.c[o] = c[0]; L.c[o + 1] = c[1]; L.c[o + 2] = c[2]; L.val[i] = v; }
+function stagger(L, fn) { L.delay = new Float32Array(L.n); for (let i = 0; i < L.n; i++) L.delay[i] = fn(i); L.maxD = amax(L.delay); if (L.maxD >= 0.95) throw new Error("delay too large"); return L; }
+
+const BLOCKS = {};
+class Block {
+  constructor(name, n, { glow = 0.42, shadow = false } = {}) {
+    this.name = name; this.n = n; this.mesh = new THREE.InstancedMesh(BOX, cellMat(glow), n);
+    this.mesh.frustumCulled = false; this.mesh.castShadow = shadow; this.mesh.visible = false;
+    this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.mesh.setColorAt(0, new THREE.Color()); this.mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    this.mesh.instanceMatrix.array.fill(0);
+    this.cp = new Float32Array(n * 3); this.cs = new Float32Array(n * 3); this.cur = null; this.memo = "";
+    this.defs = {}; this.cache = {};
+    scene.add(this.mesh); BLOCKS[name] = this;
+  }
+  def(key, fn) { this.defs[key] = fn; return this; }
+  get(key) { if (!key) return null; return this.cache[key] ||= this.defs[key](); }
+  render(ka, kb, u) {
+    const A = this.get(ka), B = this.get(kb), uu = REDUCE ? 1 : u;
+    const memo = `${ka}|${kb}|${uu >= 1 ? 1 : uu.toFixed(4)}`;
+    if (memo === this.memo) return; this.memo = memo;
+    if (uu >= 1 && !B) { this.mesh.visible = false; this.cs.fill(0); this.mesh.instanceMatrix.array.fill(0); this.mesh.instanceMatrix.needsUpdate = true; this.cur = null; return; }
+    this.mesh.visible = true; this.cur = uu > 0.5 || !A ? B : A;
+    const M = this.mesh.instanceMatrix.array, C = this.mesh.instanceColor.array, n = this.n;
+    const dl = B && B.delay && !REDUCE ? B.delay : null, span = B ? 1 - B.maxD : 1, arcH = B ? B.arc : 0;
+    for (let i = 0; i < n; i++) {
+      const o = i * 3, aOn = A && A.s[o + 1] > 0, bOn = B && B.s[o + 1] > 0, m = i * 16;
+      if (!aOn && !bOn) { if (this.cs[o + 1] !== 0) { this.cs[o] = this.cs[o + 1] = this.cs[o + 2] = 0; M[m] = M[m + 5] = M[m + 10] = 0; } continue; }
+      const ui = dl ? clamp01((uu - dl[i]) / span) : uu, e = ease(ui);
+      const F0 = aOn ? A : B, T1 = bOn ? B : A;
+      for (let k = 0; k < 3; k++) {
+        const p = F0.p[o + k] + (T1.p[o + k] - F0.p[o + k]) * e;
+        const s0 = aOn ? A.s[o + k] : 0, s1 = bOn ? B.s[o + k] : 0, s = s0 + (s1 - s0) * e;
+        this.cp[o + k] = p; this.cs[o + k] = s;
+        C[o + k] = F0.c[o + k] + (T1.c[o + k] - F0.c[o + k]) * e;
+      }
+      if (arcH && aOn && bOn) this.cp[o + 1] += Math.sin(Math.PI * e) * arcH;
+      M[m] = this.cs[o]; M[m + 5] = this.cs[o + 1]; M[m + 10] = this.cs[o + 2]; M[m + 12] = this.cp[o]; M[m + 13] = this.cp[o + 1]; M[m + 14] = this.cp[o + 2]; M[m + 15] = 1;
+    }
+    this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor.needsUpdate = true;
+  }
+}
+const tower = new Block("tower", 64 * 208, { shadow: true });
+const grid = new Block("grid", 4096);
+const small = new Block("small", 4096, { shadow: true });
+const flight = new Block("flight", 64 * 24, { glow: 0.6 });
+const side = new Block("side", 4 * 208, { shadow: true });
+const stack = new Block("stack", 9 * 6144);
+const cubes = new Block("cubes", 1100, { glow: 0.16, shadow: true });
+const units = new Block("units", 512, { glow: 0.5 });
+const maps = new Block("maps", 1024, { glow: 0.45 });
+
+/* other scene objects */
+const STACK_Y0 = 1.6, STACK_GAP = 1.55, STACK_CELL = 0.0105, CELL = 0.045;
+const TOP_Y = STACK_Y0 + 8 * STACK_GAP + 1.25;
+const plates = [];
+for (let l = 0; l < 9; l++) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.04, 8.4), new THREE.MeshStandardMaterial({ color: 0x9fb8b0, transparent: true, opacity: 0.16, roughness: 0.15, metalness: 0.1, depthWrite: false }));
+  m.position.y = STACK_Y0 + l * STACK_GAP - 0.04; m.visible = false; scene.add(m); plates.push(m);
+}
+const basePlate = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.02, 8.2), new THREE.MeshStandardMaterial({ color: 0xcfe0da, transparent: true, opacity: 0.12, roughness: 0.2, depthWrite: false }));
+basePlate.position.y = 1.9; basePlate.visible = false; scene.add(basePlate);
+const outline = new THREE.Group(); scene.add(outline);
+const lineMat = new THREE.LineBasicMaterial({ color: 0xf3e3c0, transparent: true, opacity: 0.95 });
+const dashMat = new THREE.LineDashedMaterial({ color: 0xf3e3c0, transparent: true, opacity: 0.7, dashSize: 0.12, gapSize: 0.08 });
+function setOutlines(list) {
+  outline.clear();
+  for (const [x, y, z, w, h, d, dashed] of list || []) { const e = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w, h, d)), dashed ? dashMat : lineMat); if (dashed) e.computeLineDistances(); e.position.set(x, y, z); outline.add(e); }
+}
+const arrowMat = new THREE.MeshStandardMaterial({ color: 0xf5c45e, emissive: 0x8a5a10, emissiveIntensity: 0.6, roughness: 0.35, transparent: true });
+function arrowsAt(moves, y0) {
+  const g = new THREE.Group();
+  for (const mv of moves) {
+    const [x0, z0] = SQ(mv.i >> 6), [x1, z1] = SQ(mv.i & 63);
+    const a = new THREE.Vector3(x0, y0 + 0.12, z0), b = new THREE.Vector3(x1, y0 + 0.12, z1);
+    const mid = a.clone().lerp(b, 0.5); mid.y += 0.35 + a.distanceTo(b) * 0.22;
+    const curve = new THREE.QuadraticBezierCurve3(a, mid, b), r = 0.035 + 0.1 * Math.sqrt(mv.p);
+    const endT = 1 - Math.min(0.3, 0.42 / curve.getLength());
+    const pts = curve.getPoints(40).slice(0, Math.round(40 * endT) + 1);
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, r, 10), arrowMat);
+    const tip = curve.getPoint(endT), dir = b.clone().sub(tip).normalize();
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(r * 2.6, 0.4, 16), arrowMat);
+    cone.position.copy(tip).addScaledVector(dir, 0.2); cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+    tube.castShadow = cone.castShadow = true; g.add(tube, cone);
+  }
+  g.visible = false; scene.add(g); return g;
+}
+const ARROWS = { one: arrowsAt(D.legal.slice(0, 1), 0), board: arrowsAt(D.legal.filter(m => m.p > 0.01), 0), top: arrowsAt(D.legal.filter(m => m.p > 0.01), TOP_Y) };
+
+const meterG = new THREE.Group(); scene.add(meterG); meterG.visible = false;
+const METER_H = 4.2;
+{
+  const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, METER_H, 40, 1, true), new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.05, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }));
+  glass.position.y = METER_H / 2;
+  const cyl = new THREE.CylinderGeometry(0.36, 0.36, 1, 40); cyl.translate(0, 0.5, 0);
+  meterG.white = new THREE.Mesh(cyl, new THREE.MeshPhysicalMaterial({ color: 0xf0e6d0, roughness: 0.3, clearcoat: 0.5 }));
+  meterG.black = new THREE.Mesh(cyl, new THREE.MeshPhysicalMaterial({ color: 0x2b1b12, roughness: 0.3, clearcoat: 0.8 }));
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.018, 8, 48), new THREE.MeshStandardMaterial({ color: 0xc9a46a, metalness: 0.6, roughness: 0.3 }));
+  ring.rotation.x = Math.PI / 2; ring.position.y = METER_H / 2;
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 0.12, 40), walnut); base.position.y = -0.06;
+  meterG.add(glass, meterG.white, meterG.black, ring, base); meterG.position.set(3.6, 0, 0);
+}
+
+/* ---- the valley (illustration) ---- */
+const VAL = (() => {
+  const f0 = (x, z) => 0.05 * (x - 2.2) ** 2 + 0.42 * (z + 0.35 * Math.sin(0.55 * x)) ** 2 + 0.12 * Math.sin(1.7 * x + 0.5) * Math.cos(1.3 * z) + 0.2;
+  const f = (x, z) => 3.2 * Math.tanh(f0(x, z) / 3.2);
+  const grad = (x, z) => { const h = 1e-3; return [(f(x + h, z) - f(x - h, z)) / (2 * h), (f(x, z + h) - f(x, z - h)) / (2 * h)]; };
+  const walk = lr => { const pts = [[-4.3, 2.7]]; for (let i = 0; i < 30; i++) { const [x, z] = pts[i], [gx, gz] = grad(x, z); pts.push([x - lr * gx, z - lr * gz]); } return pts.map(([x, z]) => new THREE.Vector3(x, f(x, z) + 0.17, z)); };
+  const g = new THREE.Group(); g.visible = false; scene.add(g);
+  const geo = new THREE.PlaneGeometry(10, 10, 120, 120); geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position, col = new Float32Array(pos.count * 3), lo = lin(0x16302c), hi = lin(0xa9bdb2);
+  for (let i = 0; i < pos.count; i++) { const x = pos.getX(i), z = pos.getZ(i), y = f(x, z); pos.setY(i, y); const t = Math.pow(y / 3.2, 0.8); for (let k = 0; k < 3; k++) col[i * 3 + k] = lo[k] + (hi[k] - lo[k]) * t; }
+  geo.setAttribute("color", new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, transparent: true, side: THREE.DoubleSide });
+  const surf = new THREE.Mesh(geo, mat); surf.receiveShadow = true; g.add(surf);
+  const lp = []; for (let a = -5; a <= 5.001; a += 0.5) for (let b = -5; b < 5; b += 0.1) { lp.push(a, f(a, b) + 0.01, b, a, f(a, b + 0.1) + 0.01, b + 0.1, b, f(b, a) + 0.01, a, b + 0.1, f(b + 0.1, a) + 0.01, a); }
+  const lg = new THREE.BufferGeometry(); lg.setAttribute("position", new THREE.Float32BufferAttribute(lp, 3));
+  const lmat = new THREE.LineBasicMaterial({ color: 0xe9ece6, transparent: true, opacity: 0.2 }); g.add(new THREE.LineSegments(lg, lmat));
+  const mkBall = hex => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.17, 28, 18), new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: 0.35, roughness: 0.3, transparent: true })); m.castShadow = true; g.add(m); return m; };
+  const mkTrail = (pts, hex) => { const geo = new THREE.BufferGeometry().setFromPoints(pts); const l = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: hex, transparent: true })); g.add(l); return l; };
+  const big = walk(1.6), small = walk(0.16);
+  return { g, mat, lmat, big, small, ball: mkBall(0xf5b04a), ball2: mkBall(0x5aa8ec), trail: mkTrail(big, 0xf5b04a), trail2: mkTrail(small, 0x5aa8ec) };
+})();
+function along(pts, s) { const i = Math.min(pts.length - 2, Math.floor(s)), u = Math.min(1, s - i); return pts[i].clone().lerp(pts[i + 1], u); }
+
+/* ---- the real loss curve ---- */
+const CURVE = (() => {
+  const g = new THREE.Group(); g.visible = false; scene.add(g);
+  const pts = TR.loss, X = p => -4 + 8 * p / 180e6, lo = 1.45, hi = 2.75, Y = l => 0.35 + (l - lo) / (hi - lo) * 3.6;
+  const back = new THREE.Mesh(new THREE.PlaneGeometry(9.2, 4.6), new THREE.MeshStandardMaterial({ color: 0x0f1715, transparent: true, opacity: 0.85, roughness: 0.9 }));
+  back.position.set(0, 2.2, -0.05); g.add(back);
+  const axes = []; axes.push(-4, 0.3, 0, 4.2, 0.3, 0, -4, 0.3, 0, -4, 4.1, 0);
+  for (const l of [1.5, 2.0, 2.5]) axes.push(-4, Y(l), 0, 4.2, Y(l), 0);
+  const ag = new THREE.BufferGeometry(); ag.setAttribute("position", new THREE.Float32BufferAttribute(axes, 3));
+  const amat = new THREE.LineBasicMaterial({ color: 0xe9ece6, transparent: true, opacity: 0.25 }); g.add(new THREE.LineSegments(ag, amat));
+  const v = pts.map(([p, l]) => new THREE.Vector3(X(p), Y(l), 0.02));
+  const tube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(v), 400, 0.035, 8), new THREE.MeshStandardMaterial({ color: 0xf5b04a, emissive: 0xa0621a, emissiveIntensity: 0.7, transparent: true }));
+  g.add(tube);
+  const dotM = new THREE.Mesh(new THREE.SphereGeometry(0.09, 20, 14), tube.material); g.add(dotM);
+  return { g, tube, dotM, v, amat, back, X, Y, total: tube.geometry.index.count };
+})();
+
+/* ================= labels ================= */
+let LABELS = [], labelsFor = undefined;
+function setLabels(list) {
+  const box = $("labels"); box.innerHTML = "";
+  LABELS = (list || []).map(l => { const el = document.createElement("div"); el.className = "lb " + (l.cls || ""); el.innerHTML = l.text; box.appendChild(el); return { el, at: new THREE.Vector3(...l.at) }; });
+}
+const PV = new THREE.Vector3();
+function placeLabels(op) {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  for (const l of LABELS) {
+    PV.copy(l.at).project(camera);
+    const vis = PV.z < 1 && Math.abs(PV.x) < 1.05 && Math.abs(PV.y) < 1.05;
+    l.el.style.display = vis ? "" : "none";
+    if (vis) { l.el.style.translate = `${((PV.x + 1) / 2 * w).toFixed(1)}px ${((1 - PV.y) / 2 * h).toFixed(1)}px`; l.el.style.opacity = op; }
+  }
+}
+const lab = (sq, y, text, cls = "") => { const [x, z] = SQ(sq); return { text, at: [x, y, z], cls }; };
+
+/* ================= camera ================= */
+function viewBox() {
+  const W = innerWidth, H = innerHeight, top = 60, right = document.body.classList.contains("tx-open") ? 360 : 0;
+  const bot = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--bar-h")) + 92;
+  return { W, H, top, bot, right, h: Math.max(100, H - top - bot), w: Math.max(100, W - right) };
+}
+function distFor(r) {
+  const { W, H, h, w } = viewBox(), vf = THREE.MathUtils.degToRad(camera.fov) * (h / H);
+  const hf = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * w / H);
+  return r / Math.sin(Math.min(vf, hf) / 2);
+}
+function resize() {
+  const { W, H, top, bot, right } = viewBox();
+  renderer.setSize(W, H, false); camera.aspect = W / H;
+  camera.setViewOffset(W, H, right / 2, (bot - top) / 2, W, H);
+  camera.updateProjectionMatrix();
+}
+addEventListener("resize", resize);
+const camPose = (s, T, t0) => ({ t: new THREE.Vector3(...s.t), az: s.az + (s.drift && !REDUCE ? s.drift * (T - t0) : 0), el: s.el, d: distFor(s.r) });
+function lerpPose(a, b, e) {
+  let az = b.az; while (az - a.az > Math.PI) az -= 2 * Math.PI; while (a.az - az > Math.PI) az += 2 * Math.PI;
+  return { t: a.t.clone().lerp(b.t, e), az: a.az + (az - a.az) * e, el: a.el + (b.el - a.el) * e, d: a.d + (b.d - a.d) * e };
+}
+function applyPose(p) { controls.target.copy(p.t); camera.position.copy(p.t).add(new THREE.Vector3().setFromSphericalCoords(p.d, Math.PI / 2 - p.el, p.az)); camera.lookAt(p.t); }
+function poseNow() { const sp = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target)); return { t: controls.target.clone(), az: sp.theta, el: Math.PI / 2 - sp.phi, d: sp.radius }; }
+
+/* ================= layouts ================= */
+const S_EMB = pscale([D.embed.sum]);
+const S_STACK = Array.from({ length: 9 }, (_, l) => pscale(tagAt(l)));
+function columns(L, data, { K, slot = K, cellH = CELL, w = 0.5, y0 = 0.02, s }) { for (let sq = 0; sq < 64; sq++) { const [x, z] = SQ(sq), row = data[sq]; for (let k = 0; k < K; k++) lset(L, sq * slot + k, x, y0 + (k + 0.5) * cellH, z, w, cellH * 0.8, w, row[k], s); } }
+const MINI = 0.118;
+function miniPos(i, j) { const [x, z] = SQ(i); return [x + ((j % 8) - 3.5) * MINI, z + (3.5 - Math.floor(j / 8)) * MINI]; }
+function gridRow(L, row, s, { H = 2.2, y0 = 0.02, base = null } = {}) {
+  for (let j = 0; j < 64; j++) {
+    const v = row[j], [x, z] = SQ(j);
+    if (base != null) { const t = Math.min(1, Math.abs(v) / s), h = Math.max(0.02, t * H); lset(L, G5 * 64 + j, x, v >= 0 ? base + h / 2 : base - h / 2, z, 0.42, h, 0.42, v, s); continue; }
+    const t = Math.min(1.3, Math.abs(v) / s), h = Math.max(0.02, t * H), w = 0.46 * Math.min(1, Math.sqrt(t * 8)); lset(L, G5 * 64 + j, x, y0 + h / 2, z, Math.max(0.05, w), h, Math.max(0.05, w), v, s);
+  }
+}
+const S_SC = pscale(L3.scores[0]);
+const infoGrid = (name, M, f = v => fmt(v)) => i => `<b>${sqName(i >> 6)}</b> → <b>${sqName(i & 63)}</b>, ${name}: <b>${f(M[i >> 6][i & 63])}</b>`;
+
+tower.def("emb", () => { const L = layout(tower.n); columns(L, D.embed.sum, { K: 96, slot: 208, s: S_EMB }); stagger(L, i => 0.35 * Math.min(1, (i % 208) / 96) + 0.15 * ((Math.floor(i / 208) * 23) % 64) / 64); L.info = i => `<b>${sqName(Math.floor(i / 208))}</b>'s name tag, number ${i % 208 + 1} of 96: <b>${fmt(L.val[i])}</b>`; return L; });
+function mlpLayout(M, K, name) {
+  const L = layout(tower.n), cellH = 0.04, S = pscale(M);
+  for (let sq = 0; sq < 64; sq++) { const [x, z] = SQ(sq); for (let k = 0; k < K; k++) lset(L, sq * 208 + k, x, 0.02 + (k + 0.5) * cellH, z, 0.5, cellH * 0.8, 0.5, M[sq][k], S); }
+  stagger(L, i => 0.35 * (i % 208) / 208); L.info = i => `<b>${sqName(Math.floor(i / 208))}</b>, ${name}, number ${i % 208 + 1} of ${K}: <b>${fmt(L.val[i])}</b>`; L.S = S; return L;
+}
+tower.def("mlpN", () => mlpLayout(L3.mlp_normed, 96, "tag before thinking (rescaled)"))
+  .def("mlpH", () => mlpLayout(L3.mlp_hidden, 208, "the wide middle"))
+  .def("mlpO", () => mlpLayout(L3.mlp_out, 96, "what it worked out"))
+  .def("mlpR", () => mlpLayout(L3.resid, 96, "tag after round 3"))
+  .def("final", () => { const L = layout(tower.n), S = pscale(D.final_norm); for (let sq = 0; sq < 64; sq++) { const [x, z] = SQ(sq); for (let k = 0; k < 96; k++) lset(L, sq * 208 + k, x, 0.03 + (k + 0.5) * 0.04, z, 0.5, 0.032, 0.5, D.final_norm[sq][k], S); } L.info = i => `<b>${sqName(Math.floor(i / 208))}</b>, final tag, number ${i % 208 + 1} of 96: <b>${fmt(L.val[i])}</b>`; return L; })
+  .def("avg", () => { const L = layout(tower.n), S = pscale(D.final_norm); for (let sq = 0; sq < 64; sq++) for (let k = 0; k < 96; k++) lset(L, sq * 208 + k, -0.6, 0.03 + (k + 0.5) * 0.04, 0, 0.002, 0.002, 0.002, D.final_norm[sq][k], S); return stagger(L, i => 0.4 * ((Math.floor(i / 208) * 13) % 64) / 64); });
+
+small.def("qk", () => {
+  const L = layout(small.n), S = pscale([L3.q[0], L3.k[0]]);
+  for (let sq = 0; sq < 64; sq++) { const [x, z] = SQ(sq); for (let k = 0; k < 24; k++) { if (sq === G5) lset(L, sq * 64 + k, x - 0.17, 0.03 + (k + 0.5) * 0.075, z, 0.26, 0.06, 0.26, L3.q[0][sq][k], S); lset(L, sq * 64 + 32 + k, x + (sq === G5 ? 0.17 : 0), 0.03 + (k + 0.5) * 0.075, z, 0.26, 0.06, 0.26, L3.k[0][sq][k], S); } }
+  stagger(L, i => 0.4 * (i % 32) / 32); L.info = i => `<b>${sqName(i >> 6)}</b>, ${(i & 63) < 32 ? "looking-for list (query)" : "offer list (key)"}, number ${(i & 31) + 1} of 24: <b>${fmt(L.val[i])}</b>`; L.S = S; return L;
+});
+function msgLayout(w) {
+  const L = layout(small.n), V = L3.v[0], S = pscale(V);
+  for (let sq = 0; sq < 64; sq++) { const [x, z] = SQ(sq); for (let k = 0; k < 24; k++) lset(L, sq * 64 + k, x, 0.03 + (k + 0.5) * 0.075, z, 0.42 * w, 0.06, 0.42 * w, V[sq][k], S); }
+  stagger(L, i => 0.4 * Math.min(1, (i & 63) / 24)); L.info = i => `<b>${sqName(i >> 6)}</b>'s message (value), number ${(i & 63) + 1} of 24: <b>${fmt(L.val[i])}</b>`; return L;
+}
+small.def("msg", () => msgLayout(1)).def("msgDim", () => msgLayout(0.4));
+small.def("fromto", () => {
+  const L = layout(small.n), S = pscale([D.from, D.to]);
+  for (let sq = 0; sq < 64; sq++) { const [x, z] = SQ(sq); for (let k = 0; k < 32; k++) { lset(L, sq * 64 + k, x - 0.16, 0.03 + (k + 0.5) * 0.06, z, 0.26, 0.048, 0.26, D.from[sq][k], S); lset(L, sq * 64 + 32 + k, x + 0.16, 0.03 + (k + 0.5) * 0.06, z, 0.26, 0.048, 0.26, D.to[sq][k], S); } }
+  stagger(L, i => 0.4 * (i % 32) / 32); L.info = i => `<b>${sqName(i >> 6)}</b>, ${(i & 63) < 32 ? "from" : "to"} list, number ${(i & 31) + 1} of 32: <b>${fmt(L.val[i])}</b>`; L.S = S; return L;
+});
+
+const rowLayout = (row, s, name, f, opt) => () => { const L = layout(grid.n); gridRow(L, row, s, opt); stagger(L, i => 0.3 * (i & 63) / 64); L.info = i => `g5 → <b>${sqName(i & 63)}</b>, ${name}: <b>${f(L.val[i])}</b>`; return L; };
+const ROW = { H: 1.6, base: 1.9 }, S_ROW = 4;
+grid.def("rawRow", rowLayout(L3.raw_scores[0][G5], S_ROW, "raw score", v => fmt(v), ROW))
+  .def("scRow", rowLayout(L3.scores[0][G5], S_ROW, "score with the hint", v => fmt(v), ROW))
+  .def("hintRow", rowLayout(L3.gab[0][G5], S_ROW, "geometry hint", v => sgn(v), ROW))
+  .def("shRow", rowLayout(L3.attn[0][G5], 1, "share of attention", v => pct(v), { H: 3.2 }));
+const S_LOG = pscale(D.logits), LEGAL = new Set(D.legal_mask), LO = amin(D.logits), HI = amax(D.logits);
+function moveLayout(drop) {
+  const L = layout(grid.n);
+  for (let i = 0; i < 4096; i++) { const v = D.logits[i], [x, z] = miniPos(i >> 6, i & 63), h = 0.02 + 1.6 * (v - LO) / (HI - LO); if (drop && !LEGAL.has(i)) continue; lset(L, i, x, 0.02 + h / 2, z, 0.1, h, 0.1, v, S_LOG); }
+  stagger(L, i => drop ? 0 : 0.4 * (i >> 6) / 64);
+  L.info = i => `<b>${sqName(i >> 6)}</b> → <b>${sqName(i & 63)}</b>, move score: <b>${fmt(D.logits[i])}</b>, ${LEGAL.has(i) ? "legal" : "illegal"}`; return L;
+}
+grid.def("moves", () => moveLayout(false)).def("legal", () => moveLayout(true));
+
+const W5 = L3.attn[0][G5];
+flight.def("start", () => { const L = layout(flight.n), V = L3.v[0], S = pscale(V); for (let j = 0; j < 64; j++) { const [x, z] = SQ(j); for (let k = 0; k < 24; k++) lset(L, j * 24 + k, x, 0.03 + (k + 0.5) * 0.075, z, 0.42, 0.06, 0.42, V[j][k], S); } return L; })
+  .def("in", () => {
+    const L = layout(flight.n), V = L3.v[0], S = pscale(V), [gx, gz] = SQ(G5);
+    const order = [...Array(64).keys()].sort((a, b) => W5[b] - W5[a]), rank = new Array(64); order.forEach((j, r) => rank[j] = r);
+    for (let j = 0; j < 64; j++) { const f = Math.sqrt(W5[j]); for (let k = 0; k < 24; k++) lset(L, j * 24 + k, gx, 2.6 + (k + 0.5) * 0.075, gz, Math.max(0.003, 0.62 * f), 0.06 * Math.min(1, f * 1.4) + 0.001, Math.max(0.003, 0.62 * f), V[j][k], S); }
+    stagger(L, i => 0.5 * rank[Math.floor(i / 24)] / 64); L.arc = 1.4;
+    L.info = i => `message from <b>${sqName(Math.floor(i / 24))}</b>, mixed in at ${pct(W5[Math.floor(i / 24)])}`; return L;
+  });
+side.def("news1", () => { const L = layout(side.n), S = pscale(L3.v[0]), [gx, gz] = SQ(G5); for (let k = 0; k < 24; k++) lset(L, k, gx, 2.6 + (k + 0.5) * 0.075, gz, 0.62, 0.06, 0.62, L3.heads_out[G5][k], S); L.info = i => `g5's news from listener 1, number ${i + 1} of 24: <b>${fmt(L.val[i])}</b>`; return L; })
+  .def("heads4", () => { const L = layout(side.n), S = pscale(L3.heads_out); for (let h = 0; h < 4; h++) for (let k = 0; k < 24; k++) lset(L, h * 24 + k, 5.4 + h * 0.58, 0.05 + (k + 0.5) * 0.12, 0, 0.44, 0.1, 0.44, L3.heads_out[G5][h * 24 + k], S); stagger(L, i => i < 96 ? 0.12 * Math.floor(i / 24) : 0); L.info = i => `g5's news from <b>listener ${Math.floor(i / 24) + 1}</b>, number ${i % 24 + 1} of 24: <b>${fmt(L.val[i])}</b>`; L.S = S; return L; })
+  .def("add", () => { const cols = [D.layers[1].resid[G5], L3.attn_out[G5], L3.resid_attn[G5]], S = pscale(cols), L = layout(side.n); cols.forEach((col, c) => { for (let k = 0; k < 96; k++) lset(L, c * 208 + k, 5.0 + c * 1.1, 0.05 + (k + 0.5) * 0.045, 0, 0.5, 0.036, 0.5, col[k], S); }); stagger(L, i => 0.25 * Math.floor(i / 208)); L.info = i => `g5, ${["tag before", "news", "tag after"][Math.floor(i / 208)]}, number ${i % 208 + 1} of 96: <b>${fmt(L.val[i], 1)}</b>`; L.S = S; return L; })
+  .def("avg", () => { const L = layout(side.n), P = D.value.pooled, S = pscale(P); for (let k = 0; k < 96; k++) lset(L, k, -0.6, 0.03 + (k + 0.5) * 0.04, 0, 0.6, 0.032, 0.6, P[k], S); stagger(L, () => 0.5); L.info = i => `the average of all 64 tags, number ${i + 1} of 96: <b>${fmt(L.val[i])}</b>`; return L; })
+  .def("squeeze", () => {
+    const L = layout(side.n), P = D.value.pooled, SP = pscale(P), Hd = D.value.hidden, SH = pscale(Hd);
+    for (let k = 0; k < 96; k++) lset(L, k, -0.6, 0.03 + (k + 0.5) * 0.04, 0, 0.6, 0.032, 0.6, P[k], SP);
+    for (let k = 0; k < 32; k++) lset(L, 96 + k, 0.8, 0.03 + (k + 0.5) * 0.12, 0, 0.6, 0.1, 0.6, Hd[k], SH);
+    lset(L, 128, 2.1, 0.4, 0, 0.6, 0.6, 0.6, D.value.logit, 1);
+    stagger(L, i => i < 96 ? 0 : i < 128 ? 0.3 : 0.6);
+    L.info = i => i < 96 ? `the average tag, number ${i + 1} of 96: <b>${fmt(L.val[i])}</b>` : i < 128 ? `squeezed to 32, number ${i - 95} of 32: <b>${fmt(L.val[i])}</b>` : `the single number: <b>${fmt(L.val[i], 3)}</b>`; return L;
+  });
+
+function stackLayout(w, wTrack, build) {
+  const L = layout(stack.n);
+  for (let l = 0; l < 9; l++) { const data = tagAt(l), y0 = STACK_Y0 + l * STACK_GAP; for (let sq = 0; sq < 64; sq++) { const [x, z] = SQ(sq), ww = sq === G5 ? wTrack : w; for (let k = 0; k < 96; k++) lset(L, l * 6144 + sq * 96 + k, x, y0 + (k + 0.5) * STACK_CELL, z, ww, STACK_CELL * 0.82, ww, data[sq][k], S_STACK[l]); } }
+  stagger(L, i => build ? 0.82 * Math.floor(i / 6144) / 9 + 0.08 * (i % 96) / 96 : 0.45 * Math.floor(i / 6144) / 8 + 0.1 * (i % 96) / 96);
+  L.info = i => { const l = Math.floor(i / 6144), r = i % 6144, sq = Math.floor(r / 96), v = L.val[i]; return `<b>${sqName(sq)}</b>, ${l ? "after round " + l : "start tag"}, number ${r % 96 + 1} of 96: <b>${fmt(v, Math.abs(v) < 10 ? 2 : 0)}</b>`; };
+  return L;
+}
+stack.def("build", () => stackLayout(0.34, 0.8, true)).def("whole", () => stackLayout(0.5, 0.5, false));
+
+/* bars and cubes */
+const C_MINE = lin(0xf2a43a), C_ORIG = lin(0xeee4cc), C_DIM = lin(0x7d8a86), C_TEAL = lin(0x8fb09c);
+const BAR_H = 4.2;
+function barLayout(items) {
+  const L = layout(cubes.n);
+  items.forEach((b, i) => { const h = Math.max(0.02, b.v * BAR_H); lrgb(L, i, b.x, h / 2, 0, b.w || 0.9, h, 0.9, b.c, b.v); });
+  stagger(L, i => Math.min(0.6, 0.12 * i)); L.info = i => items[i] ? `<b>${items[i].name}</b>: ${pp(items[i].v)} of puzzles solved` : ""; return L;
+}
+const barLabels = (items, extra = []) => items.flatMap(b => [{ text: pp(b.v), at: [b.x, b.v * BAR_H + 0.12, 0], cls: "big" }, { text: b.name, at: [b.x, -0.12, 0.5], cls: "plain under" }]).concat(extra);
+const BARS = {
+  repro: [{ x: -2.3, v: P.mine2, c: C_MINE, name: "your rebuild" }, { x: -1.2, v: P.orig2, c: C_ORIG, name: "original" }, { x: 1.2, v: P.mine180, c: C_MINE, name: "your rebuild" }, { x: 2.3, v: P.orig180, c: C_ORIG, name: "original" }],
+  freeze: [{ x: -2.2, v: P.fz.normal, c: C_MINE, name: "as trained" }, { x: 0, v: P.fz.frozen, c: C_MINE, name: "recipe locked" }, { x: 2.2, v: P.fz.off, c: C_DIM, name: "maps removed" }],
+  opt: [{ x: -1.1, v: P.m20, c: C_MINE, name: "Muon" }, { x: 1.1, v: P.a20, c: C_TEAL, name: "AdamW" }],
+  orig: [{ x: -2.2, v: P.og.normal, c: C_ORIG, name: "as trained" }, { x: 0, v: P.og.frozen, c: C_ORIG, name: "recipe locked" }, { x: 2.2, v: P.og.off, c: C_DIM, name: "maps removed" }],
+  scale: SC.map((s, i) => ({ x: -2.7 + i * 1.8, v: s.puzzles || 0, c: s.name.startsWith("gabopt") ? C_ORIG : C_MINE, name: `${(s.params / 1e6).toFixed(2)}M numbers`, run: s.state !== "done" })).filter(b => !b.run),
+};
+for (const k in BARS) cubes.def(k, () => barLayout(BARS[k]));
+cubes.def("params", () => {
+  const L = layout(cubes.n), n = Math.ceil(D.params_total / 1000), C = 0.17, Pp = 0.22, col = lin(0xe9d9b4);
+  for (let c = 0; c < n; c++) { const lay = Math.floor(c / 100), r = c % 100, s = c === n - 1 ? (D.params_total / 1000) % 1 || 1 : 1; lrgb(L, c, ((r % 10) - 4.5) * Pp, 0.6 + lay * Pp + C * s / 2, ((Math.floor(r / 10)) - 4.5) * Pp, C, C * s, C, col, c); }
+  stagger(L, c => 0.6 * c / n); L.info = () => "one cube = 1,000 of Pawn's learned numbers"; return L;
+});
+function unitsLayout(panels) {
+  const L = layout(units.n), off = lin(0x34413e);
+  panels.forEach((pn, p) => { for (let l = 0; l < 8; l++) for (let u = 0; u < 32; u++) { const on = u < pn.data[l]; lrgb(L, p * 256 + l * 32 + u, pn.x + (u - 15.5) * 0.13, 0.5 + (7 - l) * 0.36, 0, 0.1, on ? 0.26 : 0.22, 0.1, on ? POS : off, on ? 1 : 0); } });
+  stagger(L, i => 0.5 * (i % 256) / 256 + 0.2 * Math.floor(i / 256));
+  L.info = i => { const pn = panels[Math.floor(i / 256)], l = Math.floor((i % 256) / 32); return `<b>${pn.name}</b>, round ${l + 1}: <b>${pn.data[l]}</b> of 32 switches ever turn on`; };
+  return L;
+}
+const U = { mine180: { data: FD.units_180m, name: "your rebuild, 180M" }, muon: { data: FD.units_20m.muon, name: "Muon, 20M" }, adam: { data: FD.units_20m.adam, name: "AdamW, 20M" }, orig: { data: FD.original.units, name: "original Pawn" } };
+units.def("mine", () => unitsLayout([{ ...U.mine180, x: 0 }])).def("opt", () => unitsLayout([{ ...U.muon, x: -2.45 }, { ...U.adam, x: 2.45 }])).def("orig", () => unitsLayout([{ ...U.mine180, x: -2.45 }, { ...U.orig, x: 2.45 }]));
+const unitLabels = panels => panels.flatMap(pn => [{ text: `${pn.name}: <b>${pn.data.reduce((a, b) => a + b, 0)}</b> of 256 on`, at: [pn.x, 0.5 + 7 * 0.36 + 0.42, 0], cls: "" }]).concat(Array.from({ length: 8 }, (_, l) => ({ text: `round ${l + 1}`, at: [panels[0].x - 2.2, 0.5 + (7 - l) * 0.36, 0], cls: "plain right" })));
+
+/* the 16 GAB maps, as they look from g5 */
+const MG = TD.maps_g5, RW = TD.recipe.w, S_MAP = pscale(MG), MW = MG.map((row, t) => row.map(v => v * RW[t])), S_MW = pscale(MW);
+const tileXZ = (t, j) => { const tx = ((t % 4) - 1.5) * 2.3, tz = (Math.floor(t / 4) - 1.5) * 2.3; return [tx + ((j % 8) - 3.5) * 0.225, tz + (3.5 - Math.floor(j / 8)) * 0.225]; };
+function mapLayout(val, S, name) {
+  const L = layout(maps.n);
+  for (let t = 0; t < 16; t++) for (let j = 0; j < 64; j++) { const v = val[t][j], [x, z] = tileXZ(t, j), h = Math.max(0.02, Math.min(1.3, Math.abs(v) / S) * 0.3); lset(L, t * 64 + j, x, h / 2, z, 0.2, h, 0.2, v, S); }
+  stagger(L, i => 0.3 * Math.floor(i / 64) / 16 + 0.1 * (i % 64) / 64); L.info = i => `map ${Math.floor(i / 64) + 1}, g5 → <b>${sqName(i % 64)}</b>: <b>${name(i, L.val[i])}</b>`; return L;
+}
+let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+const NOISE = MG.map(row => row.map(() => { const u = rnd() || 1e-6, v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v) * S_MAP * 0.45; }));
+maps.def("noise", () => mapLayout(NOISE, S_MAP, () => "random start (illustration)"))
+  .def("real", () => mapLayout(MG, S_MAP, (i, v) => sgn(v, 3)))
+  .def("weighted", () => mapLayout(MW, S_MW, (i, v) => `${sgn(MG[Math.floor(i / 64)][i % 64], 3)} × ${fmt(RW[Math.floor(i / 64)])} = ${sgn(v, 3)}`))
+  .def("merge", () => { const L = layout(maps.n); for (let t = 0; t < 16; t++) for (let j = 0; j < 64; j++) { const [x, z] = SQ(j); lset(L, t * 64 + j, x, 0.25, z, 0.06, 0.06, 0.06, MW[t][j], S_MW); } return stagger(L, i => 0.35 * Math.floor(i / 64) / 16); });
+const ML = TD.map_labels.map(l => l.name && Math.abs(l.corr) >= 0.5 ? l : null);
+const mapNameLabels = named => ML.map((l, t) => { const [x, z] = tileXZ(t, 60); return { text: `${t + 1}${named && l ? ": " + l.name : ""}`, at: [x - 0.1, 0.05, z - 0.13], cls: "plain" }; });
+const mapWeightLabels = () => RW.map((w, t) => { const [x, z] = tileXZ(t, 60); return { text: `× ${fmt(w)}`, at: [x - 0.1, 0.05, z - 0.13], cls: Math.abs(w) > 1 ? "hl" : "plain" }; });
+
+/* ================= the script ================= */
+const KEY_DIV = (s, title = "cell colour") => `<div>${title}</div><div class="bar"></div><div class="ends"><span>${fmt(-s, s < 10 ? 2 : 0)}</span><span>0</span><span>${sgn(s, s < 10 ? 2 : 0)}</span></div>`;
+const KEY_SIGN = `<div>cell colour</div><div class="bar"></div><div class="ends"><span>negative</span><span>near 0</span><span>positive</span></div>`;
+const KEY_SHARE = `<div>share of attention</div><div class="bar" style="background:linear-gradient(90deg,#323d3a,var(--pos))"></div><div class="ends"><span>0%</span><span>100%</span></div>`;
+const KEY_ME = `<span class="sw" style="background:#f2a43a"></span>your rebuild<span class="sw" style="background:#eee4cc"></span>original`;
+const S = {
+  board: { t: [0, 0.3, 0.4], r: 5.5, az: 0.45, el: 0.68, drift: 0.025 },
+  params: { t: [0, 1.7, 0], r: 6.2, az: 0.55, el: 0.4, drift: 0.03 },
+  tokens: { t: [0, 0.1, 0.3], r: 5.2, az: 0.22, el: 0.95 },
+  towers: { t: [0, 2.0, 0], r: 6.3, az: 0.55, el: 0.42 },
+  g5: { t: [1.5, 0.4, -1.2], r: 3.4, az: 0.35, el: 0.85 },
+  qk: { t: [1.2, 0.9, -1.0], r: 4.2, az: 0.45, el: 0.5 },
+  row: { t: [0, 1.9, 0.2], r: 5.6, az: 0.35, el: 0.45 },
+  share: { t: [0, 0.9, 0.2], r: 5.5, az: 0.4, el: 0.6 },
+  fromto: { t: [0.6, 0.9, -0.6], r: 5.0, az: 0.4, el: 0.55 },
+  msg: { t: [0, 1.5, 0.2], r: 5.9, az: 0.5, el: 0.48 },
+  heads: { t: [1.5, 0.6, -0.4], r: 5.2, az: 0.2, el: 0.95 },
+  add: { t: [3.0, 2.1, 0], r: 5.6, az: 0.2, el: 0.3 },
+  mlp: { t: [0, 3.1, 0], r: 7.4, az: 0.55, el: 0.3 },
+  mlpW: { t: [0, 4.4, 0], r: 8.6, az: 0.55, el: 0.3 },
+  stack: { t: [0, 7.4, 0], r: 9.4, az: 0.62, el: 0.28, drift: 0.02 },
+  moves: { t: [0, 0.3, 0.3], r: 5.5, az: 0.3, el: 0.85 },
+  value: { t: [0.8, 1.9, 0], r: 6.2, az: 0.4, el: 0.36 },
+  squeeze: { t: [1.6, 2.1, 0], r: 4.2, az: 0.15, el: 0.2 },
+  valley: { t: [0, 0.8, 0], r: 6.0, az: 0.75, el: 0.52, drift: 0.02 },
+  curve: { t: [0, 2.2, 0], r: 4.9, az: 0, el: 0.06 },
+  maps: { t: [0, 0.1, 0.25], r: 5.2, az: 0, el: 1.28 },
+  chart: { t: [0, 1.9, 0], r: 4.4, az: 0, el: 0.1 },
+  units: { t: [0, 1.95, 0], r: 4.4, az: 0, el: 0.06 },
+  whole: { t: [0, 7.6, 0], r: 9.4, az: -0.5, el: 0.24, drift: 0.03 },
+};
+const PC = { home: { op: 1 }, dim: { op: 0.22 }, ghost: { op: 0.15 }, off: { op: 0 }, flip: { op: 1, flip: 1 }, lift: { op: 1, y: 96 * CELL + 0.06, s: 0.48 } };
+const g5out = [[...SQ(G5).map((v, i) => v), 0]].map(([x, z]) => [x, 0.4, z, 0.98, 0.8, 0.98]);
+const tokLabels = fl => tokensFor(fl).map((v, s) => { const [x, z] = SQ(s); return { text: String(v), at: [x, 0.05, z], cls: "tok" + (v ? "" : " z") }; });
+const roundLabels = sims => Array.from({ length: 9 }, (_, l) => ({ text: l ? `round ${l}${sims ? `: <b>${D.g5_step_similarity[l - 1].toFixed(2)}</b> alike` : ""}` : "start", at: [-4.5, STACK_Y0 + l * STACK_GAP + 0.3, 4.3], cls: sims && l && (l === 1 || l === 8) ? "hl" : sims ? "" : "plain" })).concat([lab(G5, STACK_Y0 + 8 * STACK_GAP + 1.4, "g5")]);
+const g5stack = () => { const [x, z] = SQ(G5); return Array.from({ length: 9 }, (_, l) => [x, STACK_Y0 + l * STACK_GAP - 0.01, z, 0.9, 0.02, 0.9]); };
+const top3 = F.top3;
+
+const L_ = (text, set = {}, then = []) => ({ text, set, then });
+const Q_ = (id, ask, opts, right, yes, no) => ({ q: { id, ask, opts, right, yes, no } });
+const W_ = (id, ask) => ({ q: { id, ask, write: true } });
+
+const rowTop = v => ROW.base + Math.sign(v) * Math.min(1, Math.abs(v) / S_ROW) * ROW.H;
+const rowLab = (sq, v, text, side, cls = "") => lab(sq, v >= 0 ? rowTop(v) + 0.12 : rowTop(v) - 0.12, text, `${side} ${cls}`);
+const listenLab = () => lab(G5, ROW.base + 0.15, "g5 listens", "plain");
+const UNIT_KEY = `<span class="sw" style="background:#f2a43a"></span>ever turns on<span class="sw" style="background:#34413e"></span>always off`;
+const ROW_KEY = `<div>bar: up = listen more, down = listen less</div><div class="bar"></div><div class="ends"><span>−4</span><span>0</span><span>+4</span></div><div style="margin-top:3px">heights capped at ±4. Hover for exact values.</div>`;
+const RAW = L3.raw_scores[0][G5], SCR = L3.scores[0][G5], HNT = L3.gab[0][G5];
+const CHAPTERS = [
+  { id: "what", title: "What Pawn is", lines: [
+    L_("This is Pawn. It plays chess, and it's made of nothing but numbers.", { cam: S.board, pieces: PC.home }),
+    L_(`Exactly ${F.ptotal} of them. Each little cube here stands for 1,000. No strategy rules, no opening book. Only these numbers, tuned by practice.`, { cam: S.params, cubes: "params", pieces: PC.ghost, card: `<div><b>${F.ptotal}</b> learned numbers</div><div class="d">one cube = 1,000 of them</div>` }),
+    L_("Show it a position, and the numbers turn it into one answer: a move.", { cam: S.board, cubes: null, card: null, pieces: PC.home }),
+    L_(`Here it puts ${F.topP} on bishop takes e7, written Bxe7.`, { arrows: "one", labels: [lab(E7, 1.4, `Bxe7 ${F.topP}`, "big")] }),
+    L_("It never looks ahead. A normal chess engine tries millions of future moves. Pawn takes one look."),
+    Q_("what", "So how can one look be enough to pick a good move?", ["It memorised every position it saw", "Its numbers hold chess patterns learned from examples", "It quietly searches a few moves ahead"], 1,
+      "Right. Practice packed chess patterns into the numbers. Nothing is stored and nothing is searched.", "Not quite. There's no table of positions and no search. Practice packed chess patterns into its numbers."),
+    L_("This video opens Pawn up and follows this one position all the way through, using numbers the real model computed."),
+    L_("Then it covers how those numbers were learned, and what you found when you rebuilt Pawn yourself."),
+    L_("Pause any time. Drag to look around. Hover any coloured block to read its real value."),
+  ] },
+  { id: "embed", title: "Turning the board into numbers", lines: [
+    L_("Pawn can't see a picture. First, the board has to become numbers.", { cam: S.tokens, pieces: PC.home }),
+    L_("Each square gets one whole number. 0 means empty. 1 to 6 are our pieces. 7 to 12 are theirs.", { pieces: PC.ghost, labels: tokLabels(false), card: `<div>pawn 1, knight 2, bishop 3, rook 4, queen 5, king 6</div><div class="d">add 6 for the other side's pieces</div>` }),
+    L_("One number is too thin to think with. So each square swaps it for a list of 96 numbers.", { cam: S.towers, tower: "emb", pieces: PC.lift, labels: null, card: null, key: KEY_DIV(S_EMB) }),
+    L_("Think of it as a name tag for the square. It says what's here, and where here is."),
+    L_("Each tower is one square's tag. Each block is one number. Amber is positive, blue is negative, dim is near zero."),
+    L_("The tag is a sum: a list for the piece, plus a list for the square, plus small ones for castling and en passant.", { card: `<div>name tag = piece list + square list<br>+ castling list + en passant list</div><div class="d">96 numbers each, added number by number</div>` }),
+    L_("Nobody wrote these lists. Training found them. People call this name tag an embedding."),
+    L_("One more trick. When it's Black's turn, Pawn flips the board and swaps the colours.", { cam: S.tokens, tower: null, key: null, card: null, pieces: PC.flip }, [[1.6, { labels: tokLabels(true), pieces: { op: 0.35, flip: 1 } }]]),
+    Q_("flip", "Why would Pawn flip the board when it's Black's turn?", ["It makes the model run faster", "So it only has to learn chess from one side", "Black's pieces are harder for it to read"], 1,
+      "Right. The side to move always plays up the board, so each pattern is learned once.", "Not quite. The flip means the side to move always plays up the board, so each pattern is learned once, not twice."),
+    L_("After the flip, Black's pieces count as ours, 1 to 6, and they always march up the board."),
+    L_("In our position it's White to move, so there's no flip. Back to normal.", { pieces: PC.home, labels: null }),
+  ] },
+  { id: "listen", title: "Listen", lines: [
+    L_("Now the squares start passing news to each other. This happens in rounds, and each round has two steps.", { cam: S.board, pieces: PC.home }),
+    L_("Step one is listen. Follow the white bishop on g5. It needs to know what's going on around it.", { cam: S.g5, outline: g5out, labels: [lab(G5, 1.25, "g5")] }),
+    L_("Every square makes two short lists of 24 numbers: one for what it's looking for, one for what it has to offer.", { cam: S.qk, small: "qk", outline: null, pieces: PC.dim, key: KEY_DIV(pscale([L3.q[0], L3.k[0]])), labels: [lab(G5, 2.3, "g5: looking for | offers"), lab(E7, 2.3, "e7 offers")] }),
+    L_("g5 checks its looking-for list against every square's offer list. A good match means a high score."),
+    L_(`Here are g5's 64 scores, one bar per square. e6 is highest at ${F.rawTop}. e7 is second at ${F.rawE7}.`, { cam: S.row, small: null, pieces: PC.ghost, grid: "rawRow", key: ROW_KEY, labels: [rowLab(E6, RAW[E6], `e6 ${F.rawE6}`, "right"), rowLab(E7, RAW[E7], `e7 ${F.rawE7}`, "left"), listenLab()] }),
+    L_("One more ingredient lands here: a hint based on the shape of the board. Chapter 8 explains it. For now, watch e7.", { grid: "scRow", labels: [rowLab(E7, SCR[E7], `e7 ${F.scE7}`, "left", "hl"), rowLab(D8, SCR[D8], `d8 ${F.scD8}`, "right"), rowLab(E6, SCR[E6], `e6 ${F.scE6}`, "right"), listenLab()], card: `<table><tr><th></th><th>raw</th><th>with hint</th></tr><tr><td>g5 → e7</td><td>${F.rawE7}</td><td><b>${F.scE7}</b></td></tr><tr><td>g5 → e6</td><td>${F.rawE6}</td><td>${F.scE6}</td></tr><tr><td>g5 → d8</td><td>${fmt(RAW[D8])}</td><td>${F.scD8}</td></tr></table>` }),
+    L_(`With the hint, e7 jumps to ${F.scE7} and takes first place. d8 comes next at ${F.scD8}.`),
+    Q_("shares", `Pawn turns scores into shares of attention that add up to 100%. e7 scored ${F.scE7} and d8 scored ${F.scD8}. What happens?`, ["They get about equal shares", "e7 gets a much bigger share than d8"], 1,
+      `Right. e7 gets ${F.shE7} and d8 gets ${F.shD8}. A small lead in score becomes a big lead in share.`, `Not quite. e7 gets ${F.shE7} and d8 gets ${F.shD8}. A small lead in score becomes a big lead in share.`),
+    L_(`e7 gets ${F.shE7} of g5's attention and d8 gets ${F.shD8}. Big scores win by a lot. People call this rule softmax.`, { cam: S.share, grid: "shRow", key: KEY_SHARE, labels: [lab(E7, 0.1 + 3.2 * W5[E7] / 1 + 0.15, `e7 ${F.shE7}`, "hl"), lab(D8, 0.1 + 3.2 * W5[D8] + 0.15, `d8 ${F.shD8}`), lab(G5, 0.5, "g5 listens", "plain")], card: null }),
+    L_("What does g5 do with its shares? Every square also has a message: a third list, what it tells anyone who listens.", { cam: S.msg, grid: null, small: "msg", key: KEY_DIV(pscale(L3.v[0])), labels: null }),
+    L_(`g5 builds its news by mixing all 64 messages, using its shares as the recipe: ${F.shE7} from e7, ${F.shD8} from d8.`, { small: "msgDim", flight: { k: "start", d: 0.01 } }, [[0.15, { flight: { k: "in", d: 2.6 } }], [2.9, { flight: { k: null, d: 0.3 }, side: "news1", labels: [{ text: "g5's news", at: [SQ(G5)[0], 4.7, SQ(G5)[1]] }] }]]),
+    L_("People call this whole step attention. The three lists are called the query, the key and the value."),
+    L_("Pawn runs 4 separate listeners for every square, each looking for different things. Here's where each of g5's four looks hardest.", { cam: S.heads, small: null, side: "heads4", pieces: PC.dim, key: KEY_DIV(pscale(L3.heads_out)),
+      outline: [0, 1, 2, 3].map(h => { const [x, z] = SQ(argmax(L3.attn[h][G5])); return [x, 0.05, z, 0.96, 0.06, 0.96]; }),
+      labels: [lab(G5, 0.3, "g5", "plain")].concat([0, 1, 2, 3].flatMap(h => { const W = L3.attn[h][G5], j = argmax(W); return [lab(j, 0.3, `listener ${h + 1}: ${pct(W[j], 0)}`), { text: String(h + 1), at: [5.4 + h * 0.58, 3.25, 0], cls: "plain" }]; })) }),
+    L_("People call each listener an attention head."),
+    L_("Watch out: machine learning also says head for the final parts that give the answer. Same word, unrelated job."),
+  ] },
+  { id: "think", title: "Think, and add", lines: [
+    L_("g5 now has fresh news. But what happens to everything its tag said before?", { cam: S.add, pieces: PC.dim }),
+    Q_("resid", "When the news arrives, what happens to g5's old tag?", ["It's replaced by the news", "It stays, and the news is added on top"], 1,
+      "Right. Old tag plus news gives the new tag, number by number.", "Not quite. Nothing is erased. Old tag plus news gives the new tag, number by number."),
+    L_("The news is added, number by number. Nothing is erased.", { side: "add", key: KEY_DIV(pscale([D.layers[1].resid[G5], L3.attn_out[G5], L3.resid_attn[G5]])), labels: [{ text: "tag before", at: [5.0, 4.6, 0], cls: "plain" }, { text: "+ news", at: [6.1, 4.6, 0], cls: "plain" }, { text: "= tag after", at: [7.2, 4.6, 0], cls: "plain" }],
+      card: `<div>g5's first number:</div><div class="eq">${fmt(D.layers[1].resid[G5][0], 1)} <span class="p">${sgn(L3.attn_out[G5][0], 1)}</span> = ${fmt(L3.resid_attn[G5][0], 1)}</div>` }),
+    L_(`Here the news is only ${F.newsRatio} the size of the tag, so most of what g5 knew passes straight through.`),
+    L_("People call this running tag the residual stream. Add, don't replace: that's what lets many rounds stack up safely."),
+    L_("Step two of the round is think. Now each square works alone. No more listening.", { cam: S.mlp, side: null, card: null, tower: "mlpN", pieces: { op: 1, y: 96 * 0.04 + 0.08, s: 0.45 }, labels: null, key: KEY_DIV(pscale(L3.mlp_normed)) }),
+    L_("Each tag gets stretched from 96 numbers to 208. The wide middle is room to work things out.", { cam: S.mlpW, tower: "mlpH", pieces: { op: 1, y: 208 * 0.04 + 0.08, s: 0.45 }, key: KEY_DIV(pscale(L3.mlp_hidden)) }),
+    L_(`Most of the wide middle switches off: ${F.hiddenOff} of g5's 208 numbers are near zero. Each square only uses what fits its situation.`),
+    L_("Then it's squeezed back down to 96 numbers,", { cam: S.mlp, tower: "mlpO", pieces: { op: 1, y: 96 * 0.04 + 0.08, s: 0.45 }, key: KEY_DIV(pscale(L3.mlp_out)) }),
+    L_("and added to the tag, the same way the news was.", { tower: "mlpR", key: KEY_DIV(pscale(L3.resid)) }),
+    L_(`People call this calculator an MLP. Its numbers make up ${F.mlpShare} of the whole model. One round is listen, then think.`),
+  ] },
+  { id: "rounds", title: "Eight rounds", lines: [
+    L_("Pawn runs 8 rounds. Each glass sheet holds all 64 tags after one round. The bottom sheet is the start.", { cam: S.stack, stack: { k: "build", d: 7 }, plates: { k: 9, d: 7 }, pieces: PC.home, labels: roundLabels(false), outline: g5stack(), key: `<div>cell colour</div><div class="bar"></div><div class="ends"><span>negative</span><span>0</span><span>positive</span></div><div style="margin-top:4px">scaled per sheet</div>` }),
+    L_("Each round builds on the last. News travels further every round, and facts combine into facts about facts."),
+    L_("How much does g5's tag change each round? Score how alike two tags are: 1 means same pattern, 0 means unrelated. People call this cosine similarity."),
+    Q_("rounds", "Which rounds do you think change g5's tag the most?", ["About the same amount every round", "The first round and the last round", "Only the middle rounds"], 1,
+      "Right. Round 1 and round 8 rewrite it. Rounds 2 to 7 only polish.", "Not quite. Round 1 and round 8 rewrite it. Rounds 2 to 7 only polish."),
+    L_(`Round 1 rewrites it: only ${F.sim1} alike to the start tag.`, { labels: roundLabels(true), card: `<div class="d">g5's tag vs the round before it</div><table><tr>${D.g5_step_similarity.map((_, i) => `<th>${i + 1}</th>`).join("")}</tr><tr>${D.g5_step_similarity.map(v => `<td>${v.toFixed(2)}</td>`).join("")}</tr></table>` }),
+    L_(`Rounds 2 to 7 polish it. Each is ${F.midRange} alike to the round before.`),
+    L_(`Round 8 rewrites it again, only ${F.sim8} alike to round 7, getting it ready for the answer. People call each round a layer.`),
+  ] },
+  { id: "answer", title: "The answer", lines: [
+    L_("After 8 rounds, Pawn needs an answer. A small final part turns the tags into move scores. People call it the move head.", { cam: S.fromto, pieces: PC.dim, small: "fromto", key: KEY_DIV(pscale([D.from, D.to])), labels: [lab(G5, 2.3, "g5: from | to"), lab(E7, 2.3, "e7: from | to")] }),
+    L_("Here, head just means a final part that gives an answer. It has nothing to do with the listeners."),
+    L_("Each square makes a from list, for good to move a piece from here, and a to list, for good to move a piece here."),
+    L_(`Matching g5's from list with e7's to list gives the score for g5 to e7: ${F.topLogit}.`),
+    L_("Every from square with every to square: 64 times 64 makes 4,096 scores.", { cam: S.moves, small: null, grid: "moves", pieces: PC.off, key: KEY_DIV(S_LOG), outline: g5out.map(o => [o[0], 0.4, o[2], 0.98, 0.8, 0.98]), labels: [lab(G5, 1.9, "moves from g5")] }),
+    Q_("legal", "How many of those 4,096 moves are actually legal in this position?", [`${F.legalN}`, "About 400", "About 2,000"], 0,
+      `Right. Only ${F.legalN}. The other ${big(4096 - F.legalN)} get dropped.`, `Not quite. Only ${F.legalN}. The other ${big(4096 - F.legalN)} get dropped.`),
+    L_(`Only ${F.legalN} are legal. The other ${big(4096 - F.legalN)} drop away.`, { grid: "legal", labels: [lab(G5, 1.9, "Bxe7 is in here")] }),
+    L_(`The ${F.legalN} scores become percentages with the same softmax rule. Bxe7 gets ${F.topP}. h4 gets ${F.h4P}.`, { cam: S.board, grid: null, outline: null, pieces: PC.home, arrows: "board", key: null, labels: D.legal.filter(m => m.p > 0.025).map(m => { const [x, z] = SQ(m.i & 63); return { text: `${m.san} ${pct(m.p, m.p < 0.1 ? 1 : 0)}`, at: [x, 1.3, z], cls: m.p > 0.5 ? "big" : "" }; }) }),
+    L_("A second final part, the value head, guesses who's winning. It averages all 64 tags into one list.", { cam: S.value, arrows: null, pieces: PC.off, tower: "final", labels: null, key: KEY_DIV(pscale(D.final_norm)) }, [[1.8, { tower: { k: "avg", d: 1.6 }, side: { k: "avg", d: 1.6 }, labels: [{ text: "average of all 64 tags", at: [-0.6, 4.3, 0], cls: "plain" }] }]]),
+    L_(`Then it squeezes that list down to one number, and turns it into a chance. White, the side to move, gets ${F.win}.`, { cam: S.squeeze, tower: null, side: "squeeze", meter: { k: D.value.win, d: 2.4 }, labels: [{ text: "96", at: [-0.6, 4.2, 0], cls: "plain" }, { text: "32", at: [0.8, 4.2, 0], cls: "plain" }, { text: "1", at: [2.1, 1.0, 0], cls: "plain" }, { text: `White wins ${F.win}`, at: [3.6, METER_H + 0.5, 0], cls: "big" }] }),
+    L_("Why train it to guess the winner at all? It's extra practice. Judging who's winning forces the 8 rounds to notice material, threats and king safety, and that helps the move head too."),
+  ] },
+  { id: "train", title: "How the numbers got there", lines: [
+    L_(`When training began, all ${F.ptotal} numbers were random, and Pawn's moves were nonsense.`, { cam: S.board, pieces: PC.home }),
+    L_("Training is a loop. Show Pawn a position and let it guess a move. Compare the guess with the move Stockfish picked. Stockfish is a very strong chess engine, used here as the answer key."),
+    L_("Then nudge every single number a little, in whichever direction would have made the guess better."),
+    L_("Which direction is that? Picture a valley.", { board: 0, pieces: PC.off, cam: S.valley, valley: { k: { op: 1, step: 0, s2: 0, b2: 0 }, d: 1.2 }, illus: "Illustration: a made-up landscape, not real data" }),
+    L_("Each spot on the ground is one setting of the numbers. The height is how wrong the guesses are there. Low ground is a good model."),
+    L_("Pawn can't see the valley. It can only feel the slope under its feet, and take a small step downhill.", { valley: { k: { op: 1, step: 10, s2: 0, b2: 0 }, d: 5 } }),
+    L_("Feel the slope, step, repeat. People call the height the loss, the slope the gradient, and the step size the learning rate.", { valley: { k: { op: 1, step: 30, s2: 0, b2: 0 }, d: 7 } }),
+    Q_("lr", `In your lab, a run with a 10 times smaller step size scored ${pct(lab2)} instead of ${pct(lab1)}. Why?`, ["Small steps point the wrong way", "It didn't get far enough downhill in the steps it had", "Small steps make it go uphill"], 1,
+      "Right. Same number of steps, each one tiny, so it stopped partway down.", "Not quite. Small steps still point downhill. With the same number of steps, it just didn't get far."),
+    L_("Same number of steps, each a tenth the size. The blue ball stops partway down.", { valley: { k: { op: 1, step: 30, s2: 30, b2: 1 }, d: 5 } }),
+    L_(`The real valley has ${F.ptotal} directions, not two. Nobody can draw it. The rule is the same.`),
+    L_(`Each real step feels the slope using 1,024 positions. Pawn took ${big(TR.steps)} steps, about 180 million positions.`, { valley: null, illus: null, cam: S.curve, curve: { k: { op: 1, prog: 1 }, d: 6 }, labels: curveLabels(), key: null }),
+    L_("This curve is real. It's the loss on Stockfish's moves, falling as Pawn trained."),
+    L_(`Puzzle scores climbed too: ${pct(TR.puzzles[0][1])} after 26 million positions, ${pct(TR.puzzles.at(-1)[1])} at the end. The last jump comes from shrinking the step size at the very end.`, { card: `<div class="d">puzzles solved during the 180M run</div><table><tr>${TR.puzzles.map(p => `<th>${Math.round(p[0] / 1e6)}M</th>`).join("")}</tr><tr>${TR.puzzles.map(p => `<td>${(100 * p[1]).toFixed(1)}</td>`).join("")}</tr></table>` }),
+  ] },
+  { id: "gab", title: "GAB, the geometry hint", lines: [
+    L_("Back to the hint from chapter 3. Pawn has a second way to decide who listens to whom: the shape of the board.", { cam: S.board, pieces: PC.home }),
+    L_("It keeps 16 maps. Each map gives every pair of squares a number: listen here more, or listen here less.", { cam: S.maps, board: 0, pieces: PC.off, maps: "real", key: KEY_DIV(S_MAP), outline: mapG5Outlines(), labels: mapNameLabels(false) }),
+    L_("Here's what each map says when g5, outlined, is the one listening. Amber means listen more. Blue means listen less."),
+    L_("Nobody drew these maps. They started as random noise.", { maps: { k: "noise", d: 1.4 }, illus: "Illustration: the noise and the growing are a picture. The finished maps are real." }),
+    L_("Training shaped them, one nudge at a time, because they helped Pawn guess better.", { maps: { k: "real", d: 4.5 } }),
+    L_("Many turned into real chess geometry. Several mark diagonals. Others mark the same file, or next-door squares.", { illus: null, labels: mapNameLabels(true) }),
+    L_(`Each round has its own recipe: 16 weights, one per map. Here is round ${TD.recipe.layer}'s recipe for listener ${TD.recipe.head}.`, { maps: "weighted", key: KEY_DIV(S_MW), labels: mapWeightLabels() }),
+    L_("Multiply each map by its weight, add them all up, and you get the hint. People call this geometric attention bias, or GAB.", { maps: { k: "merge", d: 1.8 }, labels: null, outline: null }, [[1.9, { maps: { k: null, d: 0.3 }, board: 1, grid: "hintRow", cam: S.row, key: ROW_KEY, labels: [rowLab(E7, HNT[E7], `e7 ${sgn(HNT[E7])}`, "left", "hl"), rowLab(E6, HNT[E6], `e6 ${sgn(HNT[E6])}`, "right"), lab(G5, ROW.base + 0.15, "hint for g5", "plain")] }]]),
+    L_(`For g5 to e7, three diagonal maps do most of the work: ${F.top3txt}, out of ${F.gabE7} in total.`, { card: `<div class="d">hint for g5 → e7, map by map</div><table>${top3.map(t => `<tr><td>map ${t + 1}${ML[t] ? ", " + ML[t].name : ""}</td><td>${sgn(TD.recipe.per_map[t])}</td></tr>`).join("")}<tr><td>other 13 maps</td><td>${sgn(TD.recipe.g5e7 - top3.reduce((a, t) => a + TD.recipe.per_map[t], 0))}</td></tr><tr><td><b>total</b></td><td><b>${sgn(TD.recipe.g5e7)}</b></td></tr></table>` }),
+    L_("Now go back to the raw scores from chapter 3.", { grid: "rawRow", card: null, labels: [rowLab(E6, RAW[E6], `e6 ${F.rawE6}`, "right"), rowLab(E7, RAW[E7], `e7 ${F.rawE7}`, "left"), listenLab()] }),
+    Q_("gab", `e7's raw score is ${F.rawE7}, second behind e6. e7's hint is ${sgn(HNT[E7])} and e6's is ${F.gabE6}. What happens when they're added?`, ["e7 moves to first", "e6 stays first", "They end up tied"], 0,
+      `Right. ${F.rawE7} + ${F.gabE7} = ${F.scE7}, and e6 falls to ${F.scE6}.`, `Not quite. ${F.rawE7} + ${F.gabE7} = ${F.scE7}, and e6 falls to ${F.scE6}. e7 moves to first.`),
+    L_(`${F.rawE7} plus ${F.gabE7} makes ${F.scE7}. e7 moves to first. The hint drags e6 down to ${F.scE6}.`, { grid: "scRow", labels: [rowLab(E7, SCR[E7], `e7 ${F.scE7}`, "left", "hl"), rowLab(E6, SCR[E6], `e6 ${F.scE6}`, "right"), listenLab()], card: `<div class="eq">${F.rawE7} <span class="p">+ ${F.gabE7}</span> = ${F.scE7}</div><div class="d">g5 → e7 in round 3: raw score + hint</div>` }),
+    L_("The third part of GAB is a board reader: a small network that looks at the whole position and tweaks the recipe to fit it.", { grid: null, card: null, key: null, cam: S.board, pieces: PC.home, labels: null }),
+    L_(`In this model the tweak is tiny. The average recipe gives g5 to e7 a hint of ${F.rMean}. This board's recipe gives ${F.rThis}. Remember that tiny tweak. It's where the research story starts.`, { card: `<table><tr><td>average recipe</td><td>${F.rMean}</td></tr><tr><td>this board's recipe</td><td>${F.rThis}</td></tr><tr><td><b>board reader's tweak</b></td><td><b>${F.rTweak}</b></td></tr></table><div class="d">hint for g5 → e7, round ${TD.recipe.layer}, listener ${TD.recipe.head}</div>` }),
+  ] },
+  { id: "found", title: "What you found", lines: [
+    L_("Now the research. You rebuilt Pawn from its README alone, without reading the original code.", { board: 0, pieces: PC.off, cam: S.chart, cubes: "repro", key: KEY_ME, labels: barLabels(BARS.repro, [{ text: "2M training positions", at: [-1.75, -0.65, 0.5], cls: "plain under" }, { text: "180M training positions", at: [1.75, -0.65, 0.5], cls: "plain under" }]) }),
+    L_(`Trained on 180 million positions, your rebuild solved ${pp(P.mine180)} of 10,000 chess puzzles. The original solves ${pct(P.orig180)}.`),
+    L_("With 10,000 puzzles, luck alone moves a score by about 0.4 points. So they match. The rebuild worked."),
+    L_("Then you looked inside GAB's board reader. In each round it has 32 small switches that can turn on, or stay off.", { cubes: null, cam: S.units, units: "mine", key: UNIT_KEY, labels: unitLabels([{ ...U.mine180, x: 0 }]) }),
+    L_(`In your model, round 1 had zero switches that ever turned on. Every other round had just one.`, { card: `<div class="d">Each row counts the switches that turn on for any of 4,096 test positions. The counts are real. Which ones are lit is not.</div>` }),
+    L_("The board reader had died during training. And the puzzle score never noticed."),
+    Q_("freeze", "If you lock the recipe so it ignores the board completely, what happens to the puzzle score?", ["It drops a lot", "It barely moves", "It goes up"], 1,
+      `Right. ${pp(P.fz.normal)} became ${pp(P.fz.frozen)}.`, `Not quite. It barely moves: ${pp(P.fz.normal)} became ${pp(P.fz.frozen)}.`),
+    L_(`Lock the recipe, and ${pp(P.fz.normal)} becomes ${pp(P.fz.frozen)}. A change of ${((P.fz.normal - P.fz.frozen) * 100).toFixed(2)} points.`, { units: null, card: null, cam: S.chart, cubes: "freeze", key: null, labels: barLabels(BARS.freeze, [{ text: "your rebuild, 180M", at: [0, 4.7, 0], cls: "plain" }]) }),
+    L_(`Remove the maps entirely, and the score falls to ${pp(P.fz.off)}. The maps carry the weight. The board reader didn't matter.`),
+    L_("Why did it die? The suspect was the optimizer: the rule that turns each slope into an actual nudge. Yours used one called Muon."),
+    L_("The test: train again, but give the board reader a different optimizer, AdamW. 20 million positions each.", { cubes: null, cam: S.units, units: "opt", key: UNIT_KEY, labels: unitLabels([{ ...U.muon, x: -2.45 }, { ...U.adam, x: 2.45 }]) }),
+    L_(`With Muon, ${P.uM} of 256 switches stayed alive. With AdamW, ${P.uA}. Muon killed the board reader.`),
+    L_(`But the scores matched: ${pp(P.m20)} with Muon, ${pp(P.a20)} with AdamW. A live board reader didn't make the model better.`, { units: null, cam: S.chart, cubes: "opt", key: null, labels: barLabels(BARS.opt, [{ text: "puzzles solved after 20M positions", at: [0, 4.7, 0], cls: "plain" }]) }),
+    L_("Then you checked the original's published weights. Its board reader is alive: 31 or 32 switches on in every round.", { cubes: null, cam: S.units, units: "orig", key: UNIT_KEY, labels: unitLabels([{ ...U.mine180, x: -2.45 }, { ...U.orig, x: 2.45 }]) }),
+    L_("The original has two extra steps in the board reader that re-centre its numbers on every position. People call each one a LayerNorm. The README never mentions them."),
+    L_("That's the best explanation so far, and it's still being tested."),
+    L_(`And even in the original, locking the recipe costs only ${((P.og.normal - P.og.frozen) * 100).toFixed(2)} points: ${pp(P.og.normal)} down to ${pp(P.og.frozen)}.`, { units: null, cam: S.chart, cubes: "orig", key: null, labels: barLabels(BARS.orig, [{ text: "original Pawn, its published weights", at: [0, 4.7, 0], cls: "plain" }]) }),
+    L_("The lesson: hitting the target number doesn't prove the model works the way you think it does. You have to look inside."),
+  ] },
+  { id: "next", title: "What's next", lines: [
+    L_("What's next. First question: does a bigger model help, trained on the same data?", { board: 0, pieces: PC.off, cam: S.chart, cubes: "scale", key: `<span class="sw" style="background:#eee4cc"></span>Pawn's size<span class="sw" style="background:#f2a43a"></span>other sizes`, labels: scaleLabels(), outline: scRun ? [[-2.7 + SC.indexOf(scRun) * 1.8, 0.01, 0, 0.9, 0.02, 0.9, true]] : null }),
+    L_(`Same 20 million positions, different sizes. ${scDone.map(s => `${mil(s.params)} numbers: ${pct(s.puzzles)}`).join(". ")}.`),
+    L_(scRun ? `The ${mil(scRun.params)} version is running now, ${Math.round(100 * (scRun.progress || 0))}% of the way through.` : "All four sizes are done."),
+    L_("So far, bigger keeps helping with the same data. The open question is where that stops."),
+    L_("Next in the queue: the step size at half and at double, 8 or 32 maps instead of 16, and a version with no board reader at all.", { card: sweepCard() }),
+    L_("Last, the overnight test: your rebuild plus only those two LayerNorm steps, still on Muon. If its board reader stays alive, the mystery is solved."),
+  ] },
+  { id: "recap", title: "Recap", lines: [
+    L_("Your turn. Explain Pawn to a friend who plays chess but doesn't know machine learning.", { board: 1, cam: S.whole, stack: "whole", plates: 9, arrows: "top", pieces: PC.home, labels: [
+      { text: "1. Board into numbers", at: [4.8, 0.1, -4.6], cls: "left" }, { text: "2. Eight rounds of listen, then think", at: [4.8, STACK_Y0 + 4 * STACK_GAP + 0.5, -4.6], cls: "left" },
+      { text: "3. Score every move", at: [4.8, TOP_Y - 0.6, -4.6], cls: "left" }, { text: `Bxe7 ${F.topP}`, at: [SQ(E7)[0], TOP_Y + 0.6, SQ(E7)[1]] }] }),
+    W_("mine", "Write it in three sentences. Plain words, no jargon. Then compare it with one way to say it."),
+    L_("Here's one way to say it. Pawn gives every square a list of 96 numbers, always looking from the side to move.", { card: `<div>Pawn gives every square a list of 96 numbers, always looking from the side to move.</div>` }),
+    L_("For 8 rounds, every square listens to the squares that matter, helped by learned geometry maps, then thinks on its own and adds what it learned.", { card: `<div>Pawn gives every square a list of 96 numbers, always looking from the side to move. For 8 rounds, every square listens to the squares that matter, helped by learned geometry maps, then thinks on its own and adds what it learned.</div>` }),
+    L_("Then it scores every legal move and plays the top one. Its numbers came from nudging toward Stockfish's choices across 180 million positions.", { card: `<div>Pawn gives every square a list of 96 numbers, always looking from the side to move. For 8 rounds, every square listens to the squares that matter, helped by learned geometry maps, then thinks on its own and adds what it learned. Then it scores every legal move and plays the top one. Its numbers came from nudging toward Stockfish's choices across 180 million positions.</div>` }),
+    L_("And the research lesson: your rebuild hit the target number while one of its parts had quietly died. The score alone couldn't tell you that."),
+    L_("That's the whole story. Scrub back to any chapter, or open the lessons in the lab to go deeper."),
+  ] },
+];
+function mapG5Outlines() { return Array.from({ length: 16 }, (_, t) => { const [x, z] = tileXZ(t, G5); return [x, 0.01, z, 0.235, 0.02, 0.235]; }); }
+function curveLabels() {
+  const C = CURVE, ticks = [[0, "0"], [90e6, "90M"], [180e6, "180M"]];
+  return [{ text: "loss on Stockfish's moves (lower is better)", at: [-4, 4.25, 0], cls: "left" }, { text: "positions seen during training", at: [0, -0.15, 0], cls: "plain under" }]
+    .concat(ticks.map(([p, t]) => ({ text: t, at: [C.X(p), 0.25, 0], cls: "plain under" })))
+    .concat([1.5, 2.0, 2.5].map(l => ({ text: l.toFixed(1), at: [-4.12, C.Y(l), 0], cls: "plain right" })))
+    .concat([{ text: `start ${TR.loss[0][1].toFixed(2)}`, at: [C.X(TR.loss[0][0]) + 0.1, C.Y(TR.loss[0][1]) + 0.1, 0], cls: "plain left" }, { text: `end ${TR.loss.at(-1)[1].toFixed(2)}`, at: [C.X(TR.loss.at(-1)[0]), C.Y(TR.loss.at(-1)[1]) + 0.32, 0], cls: "" }]);
+}
+function scaleLabels() {
+  const out = barLabels(BARS.scale, [{ text: "puzzles solved, all trained on the same 20M positions", at: [0, 4.7, 0], cls: "plain" }]);
+  if (scRun) { const x = -2.7 + SC.indexOf(scRun) * 1.8; out.push({ text: `${(scRun.params / 1e6).toFixed(2)}M numbers`, at: [x, -0.12, 0.5], cls: "plain under" }, { text: `running now, ${Math.round(100 * (scRun.progress || 0))}% done`, at: [x, 0.75, 0], cls: "" }); }
+  return out;
+}
+function sweepCard() {
+  const nm = { sweep_lr_half: "step size × 0.5", sweep_lr_double: "step size × 2", sweep_templates_8: "8 maps", sweep_templates_32: "32 maps", sweep_gab_static: "no board reader", sweep_gab_norm: "plus the 2 LayerNorms" };
+  return `<div class="d">20M positions each, in this order</div><table>${TD.sweeps.map(s => `<tr><td>${nm[s.name] || s.name}</td><td class="st ${s.state === "running" ? "run" : ""}">${s.state === "done" ? pct(s.puzzles) : s.state === "running" ? "running now" : "queued"}</td></tr>`).join("")}</table>`;
+}
+
+/* ================= timeline: one master clock, everything a function of it ================= */
+const wordsOf = s => s.split(/\s+/).filter(Boolean).length;
+const lineDur = s => Math.max(2.8, 0.8 + wordsOf(s) / 2.9);
+const Q_SLOT = 0.6, CH_LEAD = 1.2;
+const TRACKS = {};
+const track = name => TRACKS[name] ||= [];
+const RESET = { board: 1, pieces: PC.home, labels: null, outline: null, card: null, key: null, illus: null, arrows: null, meter: null, plates: 0, valley: null, curve: null, tower: null, grid: null, small: null, flight: null, side: null, stack: null, cubes: null, units: null, maps: null };
+const DUR = { cam: 1.8, labels: 0.5, card: 0.4, key: 0.3, illus: 0.3, board: 1.2, pieces: 1.1, arrows: 0.8, meter: 1.6, plates: 1, valley: 1.2, curve: 1.2, outline: 0.3 };
+const LINES = [], QUESTIONS = [];
+let T_END = 0;
+{
+  let t = 0;
+  CHAPTERS.forEach((ch, ci) => {
+    ch.t0 = t; ch.i = ci;
+    for (const k in RESET) if (!(k in (ch.lines[0].set || {}))) track(k).push({ t, v: RESET[k], d: DUR[k] ?? 0.8 });
+    t += CH_LEAD;
+    for (const ln of ch.lines) {
+      if (ln.q) { ln.q.t = t; ln.q.ch = ci; ln.t = t; ln.dur = Q_SLOT; ln.ch = ci; QUESTIONS.push(ln.q); LINES.push(ln); t += Q_SLOT; continue; }
+      ln.t = t; ln.dur = lineDur(ln.text); ln.ch = ci; LINES.push(ln);
+      const put = (at, set) => { for (const k in set) { const v = set[k], o = v && typeof v === "object" && "k" in v && !Array.isArray(v) ? v : { k: v }; track(k).push({ t: at, v: o.k, d: o.d ?? DUR[k] ?? 1.1 }); } };
+      put(ln === ch.lines[0] ? ch.t0 + 0.3 : t, ln.set);
+      for (const [dt, set] of ln.then) put(t + dt, set);
+      t += ln.dur;
+    }
+    t += 0.6; ch.t1 = t;
+  });
+  T_END = t;
+  for (const k in TRACKS) {
+    const a = TRACKS[k].map((x, i) => ({ ...x, i })).sort((p, q) => p.t - q.t || p.i - q.i), out = [];
+    for (const x of a) { if (out.length && Math.abs(out.at(-1).t - x.t) < 1e-6) out[out.length - 1] = x; else out.push(x); }
+    TRACKS[k] = out;
+  }
+}
+function sample(name, T) {
+  const K = TRACKS[name] || []; let i = -1;
+  for (let j = 0; j < K.length; j++) { if (K[j].t <= T) i = j; else break; }
+  if (i < 0) return { i: -1, a: null, b: null, u: 1, t0: 0 };
+  const k = K[i]; return { i, a: i > 0 ? K[i - 1].v : null, b: k.v, u: REDUCE ? 1 : clamp01((T - k.t) / Math.max(1e-4, k.d)), t0: k.t, prevT0: i > 0 ? K[i - 1].t : 0 };
+}
+const chapterAt = T => { let c = CHAPTERS[0]; for (const ch of CHAPTERS) if (ch.t0 <= T) c = ch; return c; };
+const lineAt = T => { let l = null; for (const ln of LINES) { if (ln.t <= T) l = ln; else break; } return l && T < l.t + l.dur + 0.01 ? l : null; };
+
+/* ================= render the state at time T ================= */
+let lastLabelKey = -2, lastOutlineKey = -2, lastCardKey = -2, lastKeyKey = -2, lastIllus = -2;
+const camTrackPose = T => {
+  const s = sample("cam", T); if (!s.b) return null;
+  const b = camPose(s.b, T, s.t0); if (!s.a || s.u >= 1) return b;
+  return lerpPose(camPose(s.a, T, s.prevT0), b, ease(s.u));
+};
+function renderAt(T) {
+  for (const name in BLOCKS) { const s = sample(name, T); BLOCKS[name].render(s.a, s.b, s.u); }
+  // pieces
+  { const s = sample("pieces", T), A = s.a || PC.off, B = s.b || PC.off, e = ease(s.u), flipChange = !!A.flip !== !!B.flip;
+    const op = (A.op ?? 1) + ((B.op ?? 1) - (A.op ?? 1)) * e;
+    for (const p of PIECES) {
+      const pos = v => { const [x, z] = SQ(v.flip ? p.s ^ 56 : p.s); return { x, z, y: v.y || 0, s: v.s || 1 }; };
+      const a = pos(A), b = pos(B), moved = Math.hypot(a.x - b.x, a.z - b.z) > 0.01;
+      p.g.position.set(a.x + (b.x - a.x) * e, a.y + (b.y - a.y) * e + (moved ? Math.sin(Math.PI * e) * 1.6 : 0), a.z + (b.z - a.z) * e);
+      p.g.scale.setScalar(1.05 * (a.s + (b.s - a.s) * e));
+      const flipNow = flipChange ? (e > 0.5 ? !!B.flip : !!A.flip) : !!B.flip;
+      setPieceSide(p, p.w !== flipNow);
+    }
+    ivory.opacity = ebony.opacity = op; ivory.depthWrite = ebony.depthWrite = op > 0.95; piecesG.visible = op > 0.02;
+  }
+  // board sinks away when charts take over
+  { const s = sample("board", T), a = s.a ?? 1, b = s.b ?? 1, v = a + (b - a) * ease(s.u); boardG.position.y = -(1 - v) * 3; boardG.visible = v > 0.01; }
+  // arrows
+  { const s = sample("arrows", T); for (const k in ARROWS) ARROWS[k].visible = false;
+    if (s.b) { ARROWS[s.b].visible = true; arrowMat.opacity = s.a === s.b ? 1 : ease(s.u); }
+    else if (s.a && s.u < 1) { ARROWS[s.a].visible = true; arrowMat.opacity = 1 - s.u; } }
+  // meter
+  { const s = sample("meter", T); meterG.visible = s.b != null; if (s.b != null) { const f = (s.a ?? 0) + (s.b - (s.a ?? 0)) * ease(s.u), w = Math.max(0.001, f * METER_H); meterG.white.scale.y = w; meterG.black.position.y = w; meterG.black.scale.y = Math.max(0.001, METER_H - w); } }
+  basePlate.visible = BLOCKS.grid.mesh.visible && ["rawRow", "scRow", "hintRow"].includes(sample("grid", T).b);
+  // plates
+  { const s = sample("plates", T), a = s.a || 0, b = s.b || 0, n = a + (b - a) * s.u; plates.forEach((p, l) => p.visible = l < n - 0.001 || (b > l && s.u >= 1)); }
+  // valley
+  { const s = sample("valley", T), A = s.a || { op: 0, step: 0, s2: 0, b2: 0 }, B = s.b || { op: 0, step: A.step, s2: A.s2, b2: A.b2 }, e = ease(s.u), lerp = k => (A[k] ?? 0) + ((B[k] ?? 0) - (A[k] ?? 0)) * e;
+    const op = lerp("op"); VAL.g.visible = op > 0.01;
+    if (VAL.g.visible) {
+      const st = (A.step ?? 0) + ((B.step ?? 0) - (A.step ?? 0)) * clamp01(s.u), s2 = (A.s2 ?? 0) + ((B.s2 ?? 0) - (A.s2 ?? 0)) * clamp01(s.u), b2 = lerp("b2");
+      VAL.mat.opacity = op; VAL.lmat.opacity = 0.2 * op; VAL.ball.material.opacity = op; VAL.ball2.material.opacity = op * b2;
+      VAL.ball.position.copy(along(VAL.big, st)); VAL.trail.geometry.setDrawRange(0, Math.floor(st) + 1); VAL.trail.material.opacity = op;
+      VAL.ball2.visible = b2 > 0.01; VAL.trail2.visible = b2 > 0.01; VAL.ball2.position.copy(along(VAL.small, s2)); VAL.trail2.geometry.setDrawRange(0, Math.floor(s2) + 1); VAL.trail2.material.opacity = op * b2;
+    } }
+  // loss curve
+  { const s = sample("curve", T), A = s.a || { op: 0, prog: 0 }, B = s.b || { op: 0, prog: A.prog }, op = A.op + (B.op - A.op) * ease(s.u), pr = A.prog + (B.prog - A.prog) * clamp01(s.u);
+    CURVE.g.visible = op > 0.01; if (CURVE.g.visible) { CURVE.tube.material.opacity = op; CURVE.amat.opacity = 0.25 * op; CURVE.back.material.opacity = 0.85 * op;
+      const n = Math.max(6, Math.floor(pr * CURVE.total / 6) * 6); CURVE.tube.geometry.setDrawRange(0, n); CURVE.dotM.position.copy(CURVE.v[Math.min(CURVE.v.length - 1, Math.round(pr * (CURVE.v.length - 1)))]); } }
+  // outlines, labels, overlays
+  { const s = sample("outline", T); if (s.i !== lastOutlineKey) { lastOutlineKey = s.i; setOutlines(s.b); } }
+  const ls = sample("labels", T); if (ls.i !== lastLabelKey) { lastLabelKey = ls.i; setLabels(ls.b); } labelOp = REDUCE ? 1 : clamp01(ls.u * 1.4);
+  { const s = sample("card", T); if (s.i !== lastCardKey) { lastCardKey = s.i; $("card").innerHTML = s.b || ""; } $("card").classList.toggle("on", !!s.b); }
+  { const s = sample("key", T); if (s.i !== lastKeyKey) { lastKeyKey = s.i; $("key").innerHTML = s.b || ""; } }
+  { const s = sample("illus", T); if (s.b !== lastIllus) { lastIllus = s.b; $("illus").textContent = s.b || ""; } $("illus").classList.toggle("on", !!s.b); }
+  // chapter title, slate, captions
+  const ch = chapterAt(T);
+  $("chn").textContent = `${ch.i + 1} of ${CHAPTERS.length}`; $("cht").textContent = ch.title;
+  { const dt = T - ch.t0, o = REDUCE ? (dt < 2.4 ? 1 : 0) : dt < 0.4 ? dt / 0.4 : dt < 2.0 ? 1 : clamp01(1 - (dt - 2.0) / 0.6);
+    if ($("slateT").textContent !== ch.title) { $("slateN").textContent = `Chapter ${ch.i + 1}`; $("slateT").textContent = ch.title; }
+    $("slate").style.opacity = o; }
+  const ln = lineAt(T), txt = ln && !ln.q ? ln.text : "";
+  if ($("ccT").textContent !== txt) $("ccT").textContent = txt;
+  $("ccT").style.display = txt ? "" : "none";
+  return { ch, ln };
+}
+let labelOp = 1;
+
+/* ================= player ================= */
+const PL = { T: Math.min(store.T || 0, T_END - 0.1), playing: false, rate: store.rate || 1, qOpen: null, camMode: "track", blend: null, spokenLine: null, voiceBusy: false, curLine: null, curCh: -1 };
+function setPlaying(on) {
+  if (on && PL.qOpen) return;
+  if (on && PL.T >= T_END - 0.05) PL.T = 0;
+  PL.playing = on;
+  if (on && PL.camMode === "user") { PL.blend = { from: poseNow(), t0: performance.now() }; PL.camMode = "blend"; }
+  if (!on) { speechSynthesis.cancel(); PL.voiceBusy = false; PL.spokenLine = null; }
+  drawPlayBtn(); store.T = PL.T; save();
+}
+function drawPlayBtn() { $("bPlay").innerHTML = PL.playing ? `<svg width="16" height="16" viewBox="0 0 16 16"><path d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z" fill="currentColor"/></svg>` : `<svg width="16" height="16" viewBox="0 0 16 16"><path d="M3.5 2v12l10-6z" fill="currentColor"/></svg>`; $("bPlay").setAttribute("aria-label", PL.playing ? "Pause (space)" : "Play (space)"); }
+function seek(T, { keepPlaying = true } = {}) {
+  PL.T = Math.max(0, Math.min(T_END - 0.01, T)); closeQuestion();
+  speechSynthesis.cancel(); PL.voiceBusy = false; PL.spokenLine = null;
+  if (!keepPlaying) setPlaying(false);
+  store.T = PL.T; save();
+}
+const chapterStart = i => CHAPTERS[Math.max(0, Math.min(CHAPTERS.length - 1, i))].t0;
+function prevChapter() { const ch = chapterAt(PL.T); seek(PL.T - ch.t0 > 2.5 ? ch.t0 : chapterStart(ch.i - 1)); }
+function nextChapter() { const ch = chapterAt(PL.T); if (ch.i < CHAPTERS.length - 1) seek(chapterStart(ch.i + 1)); }
+
+/* questions */
+let qTimer = null;
+function openQuestion(q) {
+  PL.qOpen = q; PL.playing = false; drawPlayBtn(); speechSynthesis.cancel(); PL.voiceBusy = false;
+  const box = $("q"); box.classList.add("on");
+  if (q.write) {
+    box.innerHTML = `<div class="lbl">Your turn</div><p class="ask">${q.ask}</p><textarea id="qTa" placeholder="Pawn turns the board into...">${store.mine || ""}</textarea><div class="go on"><button id="qDone">Save, then show one way to say it</button></div>`;
+    $("qDone").onclick = () => { store.mine = $("qTa").value; store.answers[q.id] = "written"; save(); continueAfter(q); };
+    setTimeout(() => $("qTa").focus(), 50);
+    if (store.voice) speak(q.ask);
+    return;
+  }
+  box.innerHTML = `<div class="lbl">Quick question</div><p class="ask">${q.ask}</p><div class="opts">${q.opts.map((o, i) => `<button class="opt" data-i="${i}"><kbd>${i + 1}</kbd><span>${o}</span></button>`).join("")}</div><p class="res" id="qRes"></p><div class="go" id="qGo"><button id="qCont">Continue</button><div class="tm"><i id="qTm"></i></div></div>`;
+  box.querySelectorAll(".opt").forEach(b => b.onclick = () => answer(+b.dataset.i));
+  if (store.voice) speak(q.ask);
+}
+function answer(i) {
+  const q = PL.qOpen; if (!q || q.write || $("q").dataset.done === "1") return;
+  $("q").dataset.done = "1"; store.answers[q.id] = i; save();
+  $("q").querySelectorAll(".opt").forEach(b => { const j = +b.dataset.i; b.disabled = true; if (j === q.right) b.classList.add("right"); else if (j === i) b.classList.add("wrong"); });
+  const res = $("qRes"); res.textContent = i === q.right ? q.yes : q.no; res.classList.add("on"); $("qGo").classList.add("on");
+  $("qCont").onclick = () => continueAfter(q); $("qCont").focus();
+  if (store.voice) speak(res.textContent);
+  const wait = REDUCE ? 6000 : 5200, t0 = performance.now();
+  clearInterval(qTimer); qTimer = setInterval(() => { const u = (performance.now() - t0) / wait; const bar = $("qTm"); if (bar) bar.style.width = (100 * Math.min(1, u)) + "%"; if (u >= 1 && !(store.voice && speechSynthesis.speaking)) continueAfter(q); }, 50);
+  renderTimeline();
+}
+function closeQuestion() { clearInterval(qTimer); PL.qOpen = null; $("q").classList.remove("on"); $("q").dataset.done = ""; $("q").innerHTML = ""; }
+function continueAfter(q) { closeQuestion(); PL.T = q.t + 0.02; renderTimeline(); setPlaying(true); }
+
+/* voice */
+let VOICE = null;
+function pickVoice() {
+  const vs = speechSynthesis.getVoices().filter(v => /^en(-|_|$)/i.test(v.lang));
+  const pref = [/(Ava|Samantha|Allison|Serena|Evan|Zoe|Nathan).*(Premium|Enhanced)/i, /(Premium|Enhanced)/i, /Natural/i, /Google US English/i, /Google UK English Female/i, /^(Samantha|Daniel|Karen|Moira|Ava)$/i, /en-US/i];
+  for (const re of pref) { const v = vs.find(v => re.test(v.name) || re.test(v.lang)); if (v) return v; }
+  return vs[0] || null;
+}
+speechSynthesis.onvoiceschanged = () => { VOICE = pickVoice(); };
+VOICE = pickVoice();
+const sayify = s => s.replace(/Bxe7/g, "bishop takes e7").replace(/→/g, " to ").replace(/−/g, "minus ").replace(/×/g, " times ").replace(/README/g, "read-me").replace(/AdamW/g, "Adam W").replace(/\bMLP\b/g, "M L P").replace(/\bGAB\b/g, "gab").replace(/LayerNorm/g, "layer norm").replace(/(\d)M\b/g, "$1 million");
+function speak(text, onend) {
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(sayify(text)); if (VOICE) u.voice = VOICE; u.rate = 1.02 * PL.rate; u.pitch = 1;
+  u.onend = u.onerror = () => { PL.voiceBusy = false; onend && onend(); };
+  PL.voiceBusy = true; speechSynthesis.speak(u);
+}
+
+/* ================= camera control: track, user, or blending back ================= */
+controls.addEventListener("start", () => { if (PL.playing) setPlaying(false); PL.camMode = "user"; PL.blend = null; });
+
+/* ================= UI ================= */
+function fmtT(t) { t = Math.max(0, t); return `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`; }
+const segs = $("segs");
+CHAPTERS.forEach(ch => { const d = document.createElement("div"); d.className = "seg"; d.style.flex = `${ch.t1 - ch.t0} 1 0`; d.innerHTML = "<i></i>"; segs.appendChild(d); ch.el = d; });
+function tFromX(x) {   // segments have gaps, so map through them
+  for (const ch of CHAPTERS) { const r = ch.el.getBoundingClientRect(); if (x <= r.right + 1.5) return ch.t0 + clamp01((x - r.left) / r.width) * (ch.t1 - ch.t0); }
+  return T_END;
+}
+function xFromT(T) { const ch = chapterAt(T), r = ch.el.getBoundingClientRect(), tl = $("tl").getBoundingClientRect(); return r.left - tl.left + clamp01((T - ch.t0) / (ch.t1 - ch.t0)) * r.width; }
+function renderTimeline() {
+  const qms = $("qms"); qms.innerHTML = QUESTIONS.map(q => `<div class="qm ${store.answers[q.id] != null ? "done" : ""}" style="left:${xFromT(q.t)}px" title="Question"></div>`).join("");
+}
+function updateTimeline() {
+  for (const ch of CHAPTERS) ch.el.firstChild.style.width = (100 * clamp01((PL.T - ch.t0) / (ch.t1 - ch.t0))) + "%";
+  $("head").style.left = xFromT(PL.T) + "px";
+  $("time").textContent = `${fmtT(PL.T)} / ${fmtT(T_END)}`;
+}
+let scrubbing = false, wasPlaying = false;
+$("tl").addEventListener("pointerdown", e => { scrubbing = true; wasPlaying = PL.playing; PL.playing = false; $("tl").setPointerCapture(e.pointerId); seek(tFromX(e.clientX)); });
+$("tl").addEventListener("pointermove", e => {
+  const T = tFromX(e.clientX), ch = chapterAt(T), tl = $("tl").getBoundingClientRect();
+  $("hov").style.left = (e.clientX - tl.left) + "px"; $("hov").textContent = `${ch.i + 1}. ${ch.title}  ${fmtT(T)}`;
+  if (scrubbing) seek(T);
+});
+const endScrub = () => { if (!scrubbing) return; scrubbing = false; if (wasPlaying) setPlaying(true); else { store.T = PL.T; save(); } };
+$("tl").addEventListener("pointerup", endScrub); $("tl").addEventListener("pointercancel", endScrub);
+$("tl").addEventListener("keydown", e => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); e.stopPropagation(); seek(PL.T + (e.key === "ArrowLeft" ? -5 : 5)); } });
+$("bPlay").onclick = () => setPlaying(!PL.playing);
+$("bPrev").onclick = prevChapter; $("bNext").onclick = nextChapter;
+function setRate(r) { PL.rate = store.rate = r; save(); document.querySelectorAll("#speed button").forEach(b => b.classList.toggle("on", +b.dataset.r === r)); }
+document.querySelectorAll("#speed button").forEach(b => b.onclick = () => setRate(+b.dataset.r));
+function setCC(on) { store.cc = on; save(); $("cc").classList.toggle("off", !on); $("bCC").classList.toggle("on", on); }
+function setTx(on) { store.tx = on; save(); document.body.classList.toggle("tx-open", on); $("bTx").classList.toggle("on", on); resize(); renderTimeline(); txChapter = -1; }
+function setVoice(on) { store.voice = on; save(); $("bVoice").classList.toggle("on", on); if (!on) { speechSynthesis.cancel(); PL.voiceBusy = false; } PL.spokenLine = null; }
+$("bCC").onclick = () => setCC(!store.cc); $("bTx").onclick = () => setTx(!store.tx); $("bVoice").onclick = () => setVoice(!store.voice);
+let txChapter = -1, txLine = null;
+function renderTranscript(ch, ln) {
+  if (!store.tx) return;
+  if (ch.i !== txChapter) {
+    txChapter = ch.i;
+    $("tx").innerHTML = `<h3>${ch.i + 1}. ${ch.title}</h3>` + ch.lines.map((l, k) => `<p data-k="${k}" class="${l.q ? "qq" : ""}"><span class="ts">${fmtT(l.t)}</span>${l.q ? "Question: " + l.q.ask : l.text}</p>`).join("");
+    $("tx").querySelectorAll("p").forEach(p => p.onclick = () => seek(ch.lines[+p.dataset.k].t + 0.01));
+    txLine = null;
+  }
+  if (ln !== txLine) { txLine = ln; $("tx").querySelectorAll("p").forEach(p => { const on = ch.lines[+p.dataset.k] === ln; p.classList.toggle("now", on); if (on) p.scrollIntoView({ block: "nearest", behavior: REDUCE ? "auto" : "smooth" }); }); }
+}
+addEventListener("keydown", e => {
+  if (e.target.tagName === "TEXTAREA" || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (PL.qOpen && !PL.qOpen.write && /^[1-3]$/.test(e.key)) { const i = +e.key - 1; if (i < PL.qOpen.opts.length) answer(i); e.preventDefault(); return; }
+  if (e.key === " " || e.code === "Space") { e.preventDefault(); if (!$("start").hidden) return startPlay(); if (PL.qOpen) { if ($("q").dataset.done === "1") continueAfter(PL.qOpen); return; } setPlaying(!PL.playing); }
+  else if (e.key === "ArrowRight" && e.target.id !== "tl") { e.preventDefault(); nextChapter(); }
+  else if (e.key === "ArrowLeft" && e.target.id !== "tl") { e.preventDefault(); prevChapter(); }
+});
+
+/* hover */
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(); let mouseIn = false, mx = 0, my = 0, pickDirty = false;
+renderer.domElement.addEventListener("pointermove", e => { mx = e.clientX; my = e.clientY; mouse.set(mx / innerWidth * 2 - 1, -(my / innerHeight) * 2 + 1); mouseIn = true; pickDirty = true; });
+renderer.domElement.addEventListener("pointerleave", () => { mouseIn = false; $("tip").style.display = "none"; });
+function pick() {
+  ray.setFromCamera(mouse, camera); const o = ray.ray.origin, d = ray.ray.direction;
+  const O = [o.x, o.y, o.z], inv = [1 / d.x, 1 / d.y, 1 / d.z]; let best = Infinity, hit = null;
+  for (const name in BLOCKS) {
+    const b = BLOCKS[name]; if (!b.mesh.visible || !b.cur || !b.cur.info) continue;
+    const Pp = b.cp, Ss = b.cs;
+    for (let i = 0; i < b.n; i++) {
+      const k = i * 3; if (Ss[k + 1] <= 0.0005 || Ss[k] <= 0.0005) continue;
+      let t0 = -Infinity, t1 = Infinity;
+      for (let a = 0; a < 3; a++) { const lo = (Pp[k + a] - Ss[k + a] / 2 - O[a]) * inv[a], hi = (Pp[k + a] + Ss[k + a] / 2 - O[a]) * inv[a]; t0 = Math.max(t0, Math.min(lo, hi)); t1 = Math.min(t1, Math.max(lo, hi)); }
+      if (t1 >= t0 && t0 > 0 && t0 < best) { best = t0; hit = { b, i }; }
+    }
+  }
+  return hit;
+}
+
+/* start screen */
+function startPlay() { $("start").hidden = true; setPlaying(true); }
+{
+  const st = $("start"), resume = store.T > 5 && store.T < T_END - 5;
+  st.innerHTML = `<div class="in"><h1>The whole Pawn story</h1><p>A guided 3D tour, about ${Math.round(T_END / 60)} minutes: what Pawn is, how it picks a move, how it learned, and what your rebuild found. It stops ${QUESTIONS.filter(q => !q.write).length} times to ask you a quick question.</p>
+    <div class="row">${resume ? `<button class="main" id="sResume">Resume at ${fmtT(store.T)}</button><button id="sBegin">Start from the beginning</button>` : `<button class="main" id="sBegin">Play</button>`}</div>
+    <div class="hint"><kbd>space</kbd> play or pause &nbsp; <kbd>←</kbd> <kbd>→</kbd> chapters &nbsp; drag to look around &nbsp; hover blocks to read real values</div></div>`;
+  st.hidden = false;
+  $("sBegin").onclick = () => { seek(0); startPlay(); };
+  if (resume) $("sResume").onclick = () => startPlay();
+}
+
+/* ================= loop ================= */
+setCC(store.cc); setTx(store.tx); setVoice(store.voice); setRate(PL.rate); drawPlayBtn();
+const clock = new THREE.Clock(); let frames = 0, fpsT = 0, saveT = 0; window.__fps = 0;
+function loop() {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, clock.getDelta());
+  if (PL.playing) {
+    let nT = PL.T + dt * PL.rate;
+    const q = QUESTIONS.find(q => q.t > PL.T && q.t <= nT && store.answers[q.id] == null);
+    if (q) { PL.T = q.t; openQuestion(q); }
+    else {
+      const cur = lineAt(PL.T);   // with voice on, wait at the end of a line until the voice has finished it
+      if (store.voice && PL.voiceBusy && cur && nT >= cur.t + cur.dur - 0.05) nT = Math.max(PL.T, cur.t + cur.dur - 0.05);
+      PL.T = Math.min(T_END, nT);
+      if (PL.T >= T_END) setPlaying(false);
+    }
+    saveT += dt; if (saveT > 2) { saveT = 0; store.T = PL.T; save(); }
+  }
+  const { ch, ln } = renderAt(PL.T);
+  if (store.voice && PL.playing && ln && !ln.q && PL.spokenLine !== ln) { PL.spokenLine = ln; speak(ln.text); }
+  if (ch.i !== PL.curCh) { PL.curCh = ch.i; }
+  renderTranscript(ch, ln);
+  // camera
+  const trackPose = camTrackPose(PL.T);
+  if (PL.camMode === "user") controls.update();
+  else if (trackPose) {
+    if (PL.camMode === "blend" && PL.blend) { const u = clamp01((performance.now() - PL.blend.t0) / 1200); applyPose(lerpPose(PL.blend.from, trackPose, ease(u))); if (u >= 1) { PL.camMode = "track"; PL.blend = null; } }
+    else applyPose(trackPose);
+  }
+  renderer.render(scene, camera);
+  placeLabels(labelOp);
+  updateTimeline();
+  if (mouseIn && (pickDirty || (PL.playing && frames % 8 === 0))) {
+    pickDirty = false; const h = pick(), tip = $("tip");
+    if (h) { tip.innerHTML = h.b.cur.info(h.i); tip.style.display = "block"; tip.style.left = mx + "px"; tip.style.top = my + "px"; } else tip.style.display = "none";
+  }
+  frames++; fpsT += dt; if (fpsT >= 1) { window.__fps = frames / fpsT; frames = 0; fpsT = 0; }
+}
+resize(); renderTimeline(); loop();
+addEventListener("resize", renderTimeline);
+window.__tour = { seek: T => seek(T), play: () => setPlaying(true), pause: () => setPlaying(false), answer, PL, CHAPTERS, QUESTIONS, LINES, T_END, startPlay, store };
+</script>
+</body>
+</html>

@@ -57,6 +57,9 @@ button, input, textarea, select { font: inherit; color: inherit; }
 .tools { margin-top: 22px; padding-top: 16px; border-top: 1px solid #2c3a48; }
 .tools a { display: block; padding: 7px 6px; color: var(--rail-ink-2); text-decoration: none; border-radius: 6px; }
 .tools a:hover, .tools a.here { color: var(--rail-ink); }
+.tools a.watch { display: flex; gap: 10px; align-items: center; margin: 0 0 8px; padding: 9px 10px; color: var(--rail-ink); font-weight: 600; background: #223040; border: 1px solid #3a4b5e; }
+.tools a.watch:hover { border-color: var(--you); }
+.tools a.watch svg { flex: none; }
 .tools a.here { background: #223040; }
 .overnight { margin-top: auto; padding: 14px 6px 0; border-top: 1px solid #2c3a48; font-size: 12.5px; color: var(--rail-ink-2); }
 .overnight b { color: var(--rail-ink); font-weight: 500; }
@@ -430,6 +433,7 @@ function renderRail() {
     <div class="tools">
       <a href="#/xray" class="${route === "xray" ? "here" : ""}">Model X-ray</a>
       <a href="/play">Play Pawn</a>
+      <a href="/tour" class="watch"><svg width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="9.5" fill="#e9a100"/><path d="M8 6v8l6-4z" fill="#15202b"/></svg><span>Watch: the whole story (interactive video)</span></a>
       <a href="/lesson/arch">Lesson: what's inside Pawn?</a>
       <a href="/lesson/gradient">Lesson: walking downhill</a>
       <a href="/lesson/numbers">Lesson: where do the numbers come from?</a>
