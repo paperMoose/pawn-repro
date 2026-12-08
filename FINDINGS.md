@@ -163,3 +163,16 @@ Same data, schedule and seed. Only width, layers and MLP size change (`exp_scali
 - Bigger keeps helping, with diminishing returns: each doubling of size cuts val loss by about 0.07, then 0.04, then 0.04.
 - The 3.5M model trained on 20M positions (74.0%, 2.2h) matches the 1M model trained on 180M positions (74.3%, 5.7h). At this budget, spending compute on model size beats spending it on more data.
 - One seed per size. Puzzle scores carry about ±1 point of noise, so lean on the val loss column.
+
+### The 3.5M model on 100M positions
+
+| Model | Parameters | Positions | Val move loss | Puzzles |
+|---|---|---|---|---|
+| pawn1m_180m | 946K | 180M | 1.668 | 74.3% |
+| scale_3.5m | 3.49M | 20M | 1.681 | 74.0% |
+| pawn3.5m_100m | 3.49M | 100M | 1.658 | 75.2% |
+
+- Five times the data bought the 3.5M model 0.023 of val loss and about one puzzle point. Its puzzle score climbed 65.9%, 68.0%, 72.7%, 75.2% at the 25K/50K/75K/98K step checks, so most of the gain arrived as the learning rate decayed at the end.
+- It is the best model in this repo and edges the original's 74.6%, but the margin is inside one-seed noise. The honest summary is "matches the original, with a model 3.7 times bigger".
+- By puzzle rating it solves 98% under 800, 84% at 1200-1599, 38% at 2000-2399 and 13% at 2400+.
+- Training took 13.9h because it shared the GPU with another job; alone it would have been about 11h.
