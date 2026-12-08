@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>What's inside a chess model</title>
-<meta name="description" content="A small chess model, rebuilt on a MacBook and opened up: an interactive 3D video and five lessons on how it works.">
+<meta name="description" content="A small chess model, rebuilt on a MacBook and opened up: an interactive 3D explainer and five lessons on how it works.">
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -90,12 +90,12 @@ footer { height: 40px; }
       <h1>What's inside a chess model</h1>
       <p>Pawn is a small chess model. It's made of about a million numbers, and it picks a move from one look at the board, without searching ahead. I rebuilt it on my MacBook from its README and matched the original's score: 74.3% of 10,000 chess puzzles solved, against 74.6% for the original.</p>
       <p>I wanted to understand how it works, so I opened it up and built this.</p>
-      <a class="watch" href="tour.html">Watch the interactive video (15 min)</a>
+      <a class="watch" href="tour.html">Start the interactive explainer (18 min)</a>
       <p class="watch-note">Narrated and in 3D. You can pause, turn the board, and answer a few questions along the way.</p>
     </div>
     <figure>
       {{BOARD}}
-      <figcaption>The position the video follows, white to move. Pawn scores all {{N_LEGAL}} legal moves at once. Its top three:
+      <figcaption>The position the explainer follows, white to move. Pawn scores all {{N_LEGAL}} legal moves at once. Its top three:
         <ul class="bars">
 {{BARS}}
         </ul>
