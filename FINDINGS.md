@@ -176,3 +176,31 @@ Same data, schedule and seed. Only width, layers and MLP size change (`exp_scali
 - It is the best model in this repo and edges the original's 74.6%, but the margin is inside one-seed noise. The honest summary is "matches the original, with a model 3.7 times bigger".
 - By puzzle rating it solves 98% under 800, 84% at 1200-1599, 38% at 2000-2399 and 13% at 2400+.
 - Training took 13.9h because it shared the GPU with another job; alone it would have been about 11h.
+
+## 7. Does GAB matter? The 20M sweep
+
+Every run: 20M positions, same data, schedule and seed as the 946K baseline. One change each (`exp_overnight.sh`, `exp_nogab.sh`).
+
+| Run | What changed | Parameters | Val move loss | Puzzles |
+|---|---|---|---|---|
+| gabopt_20m_muon_s0 | baseline | 946K | 1.755 | 68.0% |
+| sweep_lr_half | half learning rate | 946K | 1.755 | 68.2% |
+| sweep_lr_double | double learning rate | 946K | 2.056 | 43.1% |
+| sweep_templates_8 | 8 templates | 905K | 1.758 | 67.7% |
+| sweep_templates_32 | 32 templates | 1.03M | 2.165 | 36.6% |
+| sweep_gab_static | one fixed recipe per head, no board reader | 861K | 1.749 | 69.1% |
+| sweep_gab_norm | board reader with the original's two LayerNorms | 947K | 1.745 | 68.9% |
+| sweep_nogab | no GAB at all | 795K | 1.796 | 63.7% |
+
+How much the GAB bias changes between boards (`scripts/gab_spread.py`, spread across 2,048 val boards divided by the average bias; a different scale from section 5's table):
+
+| Run | L1 | L2–8 |
+|---|---|---|
+| baseline | dead (bias is exactly zero) | 5–16% |
+| sweep_gab_norm | 15% | 13–22% |
+
+- **GAB matters.** Removing it costs 0.041 val loss and 4.3 puzzle points. That's more than its 150K parameters explain: the scaling runs in section 6 put a 795K model with GAB around 1.77, and the no-GAB model lands at 1.796.
+- **The LayerNorms keep the board reader alive.** With them, every layer's bias moves with the board, including layer 1, which is dead in the baseline. This confirms the explanation in section 5.
+- **A live board reader doesn't score better than none.** The fixed-recipe run has no board reader at all and ties the LayerNorm run (1.749 vs 1.745, 69.1% vs 68.9%). Both edge the baseline by about one point, inside one-seed noise. What GAB adds here is learned board geometry, the templates themselves. Tuning that geometry to each position adds nothing measurable at this size and budget.
+- **Two runs broke during training.** Double learning rate and 32 templates were both still near 2.5 training loss at step 8,000, where the baseline was at 1.79. They didn't recover by the end. That's training instability, not evidence that 32 templates are worse; it would need a lower learning rate or a second seed to say more.
+- Half the learning rate ties the baseline, so the default is not too hot.
