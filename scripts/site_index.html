@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What's inside a chess model</title>
+<meta name="description" content="A small chess model, rebuilt on a MacBook and opened up: an interactive 3D video and five lessons on how it works.">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --felt: #22302c; --felt-2: #121a18; --on: #e9ece6; --on-2: #a7b3ae; --on-3: #74827c;
+  --brass: #c9a46a; --pos: #eea23c; --cream: #f2efe6; --ink: #1b2422; --line: rgba(233,236,230,.14);
+  --serif: "Newsreader", Georgia, serif; --sans: "IBM Plex Sans", -apple-system, system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html { background: var(--felt-2); }
+body { margin: 0; color: var(--on); font: 16px/1.55 var(--sans);
+  background: radial-gradient(110% 70% at 70% 0%, #2b3a36 0%, var(--felt) 40%, var(--felt-2) 85%) no-repeat; min-height: 100vh; }
+a { color: var(--on); text-decoration-color: rgba(233,236,230,.4); text-underline-offset: 3px; }
+a:hover { text-decoration-color: var(--on); }
+:focus-visible { outline: 2px solid var(--brass); outline-offset: 3px; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 40px; }
+
+/* hero */
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 72px; align-items: center; padding: 88px 0 80px; }
+h1 { font: 500 68px/1 var(--serif); font-variation-settings: "opsz" 72; letter-spacing: -0.025em; margin: 0 0 28px; max-width: 11ch; }
+.intro p { font: 400 20px/1.62 var(--serif); color: var(--on); margin: 0 0 16px; max-width: 34em; }
+.intro p + p { color: var(--on-2); }
+.watch { display: inline-block; margin-top: 18px; padding: 16px 26px; border-radius: 10px; background: var(--cream); color: var(--ink); text-decoration: none; font: 500 22px/1.2 var(--serif); letter-spacing: -0.005em; box-shadow: 0 10px 34px rgba(0,0,0,.35); }
+.watch:hover { background: #fff; }
+.intro .watch-note { font-size: 14px; color: var(--on-3); margin: 14px 0 0; }
+
+figure { margin: 0; }
+.board { display: block; width: 100%; height: auto; border-radius: 4px; box-shadow: 0 24px 60px rgba(0,0,0,.5), 0 0 0 1px rgba(0,0,0,.3); }
+figcaption { margin-top: 16px; font-size: 14px; color: var(--on-2); }
+.bars { list-style: none; margin: 10px 0 0; padding: 0; font-variant-numeric: tabular-nums; }
+.bars li { display: grid; grid-template-columns: 52px 1fr 40px; align-items: center; gap: 10px; font-size: 14px; padding: 2px 0; }
+.bars .mv { font: 500 16px var(--serif); color: var(--on); }
+.bars .track { height: 6px; background: rgba(233,236,230,.1); border-radius: 3px; overflow: hidden; }
+.bars i { display: block; height: 100%; background: var(--pos); border-radius: 3px; }
+.bars .pc { text-align: right; color: var(--on-2); }
+
+/* sections */
+section { border-top: 1px solid var(--line); padding: 56px 0; display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 40px; }
+h2 { font: 500 30px/1.15 var(--serif); letter-spacing: -0.012em; margin: 0; }
+.aside { font-size: 14px; color: var(--on-3); margin: 10px 0 0; }
+
+ol.lessons { list-style: none; margin: 0; padding: 0; counter-reset: l; }
+ol.lessons li { counter-increment: l; display: grid; grid-template-columns: 36px 1fr; padding: 0 0 22px; }
+ol.lessons li::before { content: counter(l); font: 400 22px/1.3 var(--serif); color: var(--brass); }
+ol.lessons a { font: 500 23px/1.3 var(--serif); text-decoration: none; }
+ol.lessons a:hover { text-decoration: underline; text-decoration-color: var(--brass); }
+ol.lessons p { margin: 4px 0 0; color: var(--on-2); max-width: 36em; }
+
+.run p { margin: 0 0 18px; font: 400 19px/1.6 var(--serif); max-width: 36em; }
+.times { margin: 0 0 22px; display: grid; grid-template-columns: max-content 1fr; gap: 6px 24px; font-variant-numeric: tabular-nums; max-width: 34em; }
+.times dt { font: 500 24px/1.3 var(--serif); }
+.times dd { margin: 0; color: var(--on-2); align-self: center; }
+.repo { font-weight: 500; }
+
+.credits ul { margin: 0; padding: 0; list-style: none; color: var(--on-2); font-size: 15px; }
+.credits li { padding: 3px 0; }
+.credits a { color: var(--on-2); }
+.credits a:hover { color: var(--on); }
+footer { height: 40px; }
+
+@media (max-width: 960px) {
+  .hero { grid-template-columns: 1fr; gap: 44px; padding: 56px 0 56px; }
+  figure { max-width: 420px; }
+  section { grid-template-columns: 1fr; gap: 20px; padding: 44px 0; }
+}
+@media (max-width: 560px) {
+  .wrap { padding: 0 22px; }
+  .hero { padding-top: 40px; }
+  h1 { font-size: 46px; margin-bottom: 22px; }
+  .intro p { font-size: 18.5px; }
+  .watch { display: block; text-align: center; font-size: 20px; padding: 15px 18px; }
+  ol.lessons a { font-size: 21px; }
+  ol.lessons li { grid-template-columns: 28px 1fr; }
+}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="hero">
+    <div class="intro">
+      <h1>What's inside a chess model</h1>
+      <p>Pawn is a small chess model. It's made of about a million numbers, and it picks a move from one look at the board, without searching ahead. I rebuilt it on my MacBook from its README and matched the original's score: 74.3% of 10,000 chess puzzles solved, against 74.6% for the original.</p>
+      <p>I wanted to understand how it works, so I opened it up and built this.</p>
+      <a class="watch" href="tour.html">Watch the interactive video (15 min)</a>
+      <p class="watch-note">Narrated and in 3D. You can pause, turn the board, and answer a few questions along the way.</p>
+    </div>
+    <figure>
+      {{BOARD}}
+      <figcaption>The position the video follows, white to move. Pawn scores all {{N_LEGAL}} legal moves at once. Its top three:
+        <ul class="bars">
+{{BARS}}
+        </ul>
+      </figcaption>
+    </figure>
+  </div>
+
+  <section>
+    <div>
+      <h2>Lessons</h2>
+      <p class="aside">In learning order. Each one is a scrolling page with a live 3D view, made for a laptop or desktop screen.</p>
+    </div>
+    <ol class="lessons">
+      <li><div><a href="lessons/arch.html">What's inside Pawn</a><p>Follow one real position through the trained network, from 64 squares to one move.</p></div></li>
+      <li><div><a href="lessons/gradient.html">Walking downhill</a><p>How training works: measure the slope of the error, step the other way, repeat.</p></div></li>
+      <li><div><a href="lessons/numbers.html">Where the numbers come from</a><p>Watch a table of numbers learn knight moves by itself, one chess move at a time.</p></div></li>
+      <li><div><a href="lessons/gab-basics.html">GAB from zero</a><p>The geometry trick inside Pawn, built up one small idea at a time.</p></div></li>
+      <li><div><a href="lessons/gab.html">GAB, advanced</a><p>How each square decides which other squares to listen to, using the real weights.</p></div></li>
+    </ol>
+  </section>
+
+  <section class="run">
+    <h2>Run it yourself on an Apple Silicon Mac</h2>
+    <div>
+      <p>Everything here was trained on one laptop, an M3 Max with 128 GB of memory, using MLX. The code, the experiments and these pages are in the repo.</p>
+      <dl class="times">
+        <dt>5.7 hours</dt><dd>The full run on 180 million positions</dd>
+        <dt>21 minutes</dt><dd>A 0.4M-number model on 20 million positions</dd>
+        <dt>2.2 hours</dt><dd>A 3.5M-number model on 20 million positions</dd>
+      </dl>
+      <a class="repo" href="{{REPO}}">github.com/paperMoose/pawn-repro</a>
+    </div>
+  </section>
+
+  <section class="credits">
+    <h2>Credits</h2>
+    <ul>
+      <li><a href="https://github.com/d3xvn/pawn">Pawn</a> by Deven Joshi, the model rebuilt here</li>
+      <li>GAB, the geometric attention bias, comes from <a href="https://arxiv.org/abs/2605.19091">Chessformer</a></li>
+      <li>Training data from the <a href="https://database.lichess.org/#evals">Lichess evaluation database</a></li>
+      <li>Puzzles from <a href="https://github.com/google-deepmind/searchless_chess">DeepMind's searchless_chess</a></li>
+      <li>Chess pieces: the cburnett set by Colin M.L. Burnett (GPLv2+)</li>
+      <li>Narration voice by <a href="https://elevenlabs.io">ElevenLabs</a></li>
+    </ul>
+  </section>
+  <footer></footer>
+</main>
+</body>
+</html>
