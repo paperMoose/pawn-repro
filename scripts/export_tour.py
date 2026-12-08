@@ -110,9 +110,10 @@ def main():
         "original": {"units": [h["units_on"] for h in og["health"]], "puzzles": og["puzzles"], "flips": og["flips"]},
     }
 
-    # what's next: scaling and sweeps, from their logs
+    # follow-up tests: scaling, the 100M run and the sweeps, from their logs
     out["scaling"] = [status(n) for n in ("scale_0.4m", "gabopt_20m_muon_s0", "scale_2.0m", "scale_3.5m")]
-    out["sweeps"] = [status(n) for n in ("sweep_lr_half", "sweep_lr_double", "sweep_templates_8", "sweep_templates_32", "sweep_gab_static", "sweep_gab_norm")]
+    out["sweeps"] = [status(n) for n in ("sweep_lr_half", "sweep_lr_double", "sweep_templates_8", "sweep_templates_32", "sweep_gab_static", "sweep_gab_norm", "sweep_nogab")]
+    out["big"] = status("pawn3.5m_100m")
 
     with open(OUT, "w") as f:
         json.dump(out, f, separators=(",", ":"))

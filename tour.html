@@ -146,6 +146,21 @@ body.tx-open .flat { right: 400px; }
 .start .hint { margin-top: 18px; font: 13px/1.6 var(--sans); color: var(--on-3); }
 .start kbd, .help kbd { font: 600 11.5px var(--sans); border: 1px solid rgba(233,236,230,.3); border-radius: 4px; padding: 0 5px; }
 @media (max-width: 760px) { .key { display: none; } .speed button { padding: 0 5px; } .time { min-width: 0; } .cc span { font-size: 18px; } }
+@media (max-width: 600px) {
+  :root { --bar-h: 92px; }
+  .bar { flex-wrap: wrap; align-content: center; gap: 2px 4px; padding: 0 10px; }
+  .tl { order: -1; flex: 1 0 100%; min-width: 0; }
+  .speed { display: none; }
+  .time { margin-right: auto; }
+  #bVoice { font-size: 0; gap: 0; }
+  .tx { width: 100vw; }
+  body.tx-open .cc { left: 50%; width: calc(100vw - 24px); }
+  .cc { width: calc(100vw - 24px); }
+  .cc span { font-size: 16px; }
+  .card { left: 10px; right: 10px; max-width: none; }
+  .lb { font-size: 11px; padding: 2px 5px; }
+  .lb.plain { font-size: 10.5px; }
+}
 </style>
 </head>
 <body>
@@ -553,6 +568,7 @@ const P = {
 };
 const pp = v => (100 * v).toFixed(2) + "%";
 const TR = TD.train, lab1 = TD.lr_runs.lab_001, lab2 = TD.lr_runs.lab_002;
+const SW = Object.fromEntries([["base", TD.scaling.find(s => s.name === "gabopt_20m_muon_s0").puzzles]].concat(TD.sweeps.map(s => [s.name, s.puzzles])));
 const SC = TD.scaling, scDone = SC.filter(s => s.state === "done"), scRun = SC.find(s => s.state !== "done");
 const mil = n => (n / 1e6).toFixed(2).replace(/0$/, "") + " million";
 
@@ -1232,17 +1248,21 @@ const CHAPTERS = [
     L_(`But the scores matched: ${pp(P.m20)} with Muon, ${pp(P.a20)} with AdamW. A live board reader didn't make the model better.`, { units: null, cam: S.chart, cubes: "opt", key: null, labels: barLabels(BARS.opt, [{ text: "puzzles solved after 20M positions", at: [0, 4.7, 0], cls: "plain" }]) }),
     L_("Then I checked the original's published weights. Its board reader is alive: 31 or 32 switches on in every round.", { cubes: null, cam: S.units, units: "orig", key: UNIT_KEY, labels: unitLabels([{ ...U.mine180, x: -2.45 }, { ...U.orig, x: 2.45 }]) }),
     L_("The original has two extra steps in the board reader that re-centre its numbers on every position. People call each one a LayerNorm. The README never mentions them."),
-    L_("That's the best explanation so far, and it's still being tested."),
+    L_("That was my best guess. I tested it at the end."),
     L_(`And even in the original, locking the recipe costs only ${((P.og.normal - P.og.frozen) * 100).toFixed(2)} points: ${pp(P.og.normal)} down to ${pp(P.og.frozen)}.`, { units: null, cam: S.chart, cubes: "orig", key: null, labels: barLabels(BARS.orig, [{ text: "original Pawn, its published weights", at: [0, 4.7, 0], cls: "plain" }]) }),
     L_("The lesson: hitting the target number doesn't prove the model works the way you think it does. You have to look inside."),
   ] },
-  { id: "next", title: "What's next", lines: [
-    L_("What's next. First question: does a bigger model help, trained on the same data?", { board: 0, pieces: PC.off, cam: S.chart, cubes: "scale", key: `<span class="sw" style="background:#eee4cc"></span>Pawn's size<span class="sw" style="background:#f2a43a"></span>other sizes`, labels: scaleLabels(), outline: scRun ? [[-2.7 + SC.indexOf(scRun) * 1.8, 0.01, 0, 0.9, 0.02, 0.9, true]] : null }),
+  { id: "next", title: "Does GAB matter?", lines: [
+    L_("Then I ran more tests. First: does a bigger model help, trained on the same data?", { board: 0, pieces: PC.off, cam: S.chart, cubes: "scale", key: `<span class="sw" style="background:#eee4cc"></span>Pawn's size<span class="sw" style="background:#f2a43a"></span>other sizes`, labels: scaleLabels(), outline: null }),
     L_(`Same 20 million positions, different sizes. ${scDone.map(s => `${mil(s.params)} numbers: ${pct(s.puzzles)}`).join(". ")}.`),
-    L_(scRun ? `The ${mil(scRun.params)} version is running now, ${Math.round(100 * (scRun.progress || 0))}% of the way through.` : "All four sizes are done."),
-    L_("So far, bigger keeps helping with the same data. The open question is where that stops."),
-    L_("Next in the queue: the step size at half and at double, 8 or 32 maps instead of 16, and a version with no board reader at all.", { card: sweepCard() }),
-    L_("Last, the overnight test: my rebuild plus only those two LayerNorm steps, still on Muon. If its board reader stays alive, the mystery is solved."),
+    L_(`Then I trained the biggest one overnight on 100 million positions. It solved ${pct(TD.big.puzzles)}. The original solves 74.6%, so that's a match, with a model almost four times bigger.`),
+    L_("So bigger helps. With my training time, making the model bigger beat feeding it more games."),
+    L_("Now the big question. Does GAB even matter? I trained seven more versions, each changing one thing.", { cubes: null, labels: null, key: null, card: sweepCard() }),
+    L_(`With no GAB at all, the score drops from ${pct(SW.base)} to ${pct(SW.sweep_nogab)}. The maps matter.`),
+    L_("Then the LayerNorm test. With those two steps added, the board reader stayed alive in every round, even the first. Mystery solved."),
+    L_(`But it solved ${pct(SW.sweep_gab_norm)}. A version with no board reader at all, one fixed recipe per round, solved ${pct(SW.sweep_gab_static)}. That's a tie.`),
+    L_("So the maps carry the weight. Adjusting them to each position adds nothing I can measure, at least at this size."),
+    L_("Two versions broke during training: double the step size, and 32 maps. Everything else landed within a point of each other."),
   ] },
   { id: "recap", title: "Recap", lines: [
     L_("Your turn. Explain Pawn to a friend who plays chess but doesn't know machine learning.", { board: 1, cam: S.whole, slabs: "whole", plates: 9, arrows: "top", pieces: PC.home, key: KEY_SIM, labels: [
@@ -1270,8 +1290,9 @@ function scaleLabels() {
   return out;
 }
 function sweepCard() {
-  const nm = { sweep_lr_half: "step size × 0.5", sweep_lr_double: "step size × 2", sweep_templates_8: "8 maps", sweep_templates_32: "32 maps", sweep_gab_static: "no board reader", sweep_gab_norm: "plus the 2 LayerNorms" };
-  return `<div class="d">20M positions each, in this order</div><table>${TD.sweeps.map(s => `<tr><td>${nm[s.name] || s.name}</td><td class="st ${s.state === "running" ? "run" : ""}">${s.state === "done" ? pct(s.puzzles) : s.state === "running" ? "running now" : "queued"}</td></tr>`).join("")}</table>`;
+  const nm = { base: "my rebuild, as is", sweep_lr_half: "step size × 0.5", sweep_lr_double: "step size × 2", sweep_templates_8: "8 maps", sweep_templates_32: "32 maps", sweep_gab_static: "no board reader", sweep_gab_norm: "plus the 2 LayerNorms", sweep_nogab: "no GAB at all" };
+  const rows = [["base", SW.base]].concat(TD.sweeps.map(s => [s.name, s.puzzles]));
+  return `<div class="d">puzzles solved, 20M positions each</div><table>${rows.map(([n, p]) => `<tr><td>${nm[n] || n}</td><td class="st">${p == null ? "not run" : pct(p)}</td></tr>`).join("")}</table>`;
 }
 
 /* ================= timeline: one master clock, everything a function of it ================= */
