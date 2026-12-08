@@ -93,6 +93,8 @@ details.check p { margin: 8px 0 0; font-size: 16.5px; }
 .lb.left { transform: translate(0, -50%); text-align: left; }
 .tip { position: absolute; pointer-events: none; transform: translate(14px, -50%); font: 12.5px/1.4 var(--sans); background: #f2efe6; color: var(--ink); padding: 5px 9px; border-radius: 5px; box-shadow: 0 4px 14px rgba(0,0,0,.35); font-variant-numeric: tabular-nums; white-space: nowrap; display: none; z-index: 3; }
 .tip b { font-weight: 600; }
+.flat { position: absolute; left: 24px; right: 24px; top: 84px; bottom: 160px; display: none; z-index: 1; }
+.flat.on { display: block; }
 .loading { position: absolute; inset: 0; display: grid; place-items: center; font: 15px var(--sans); color: var(--on-2); }
 
 /* ---------- glossary ---------- */
@@ -119,7 +121,7 @@ details.check p { margin: 8px 0 0; font-size: 16.5px; }
 <article class="text">
   <a class="back" href="/">Back to Pawn lab</a>
   <h1>What's inside Pawn?</h1>
-  <p class="lead">Pawn looks at a chess position once and picks a move. No searching ahead. This lesson follows one real position through the real trained network. Every coloured cell on the right is a number the model actually computed.</p>
+  <p class="lead">Pawn looks at a chess position once and picks a move. No searching ahead. This lesson follows one real position through the real trained network. Every bar, colour and dot on the right comes from numbers the model actually computed.</p>
 
   <section class="chapter" data-ch="overview">
     <div class="n"><b>1 of 15</b> The whole trip</div>
@@ -133,15 +135,15 @@ details.check p { margin: 8px 0 0; font-size: 16.5px; }
     <div class="reveal" data-r="overview">
       <p>It looks once and scores every move. No lookahead and no table of games. Everything it knows about chess is packed into its numbers.</p>
     </div>
-    <p>On the right is the whole model, built from one real position. The wooden board at the bottom is what goes in. Each glass sheet above it is one round of thinking. The arrows at the top are what comes out.</p>
+    <p>On the right is the whole model, built from one real position. The wooden board at the bottom is what goes in. Each thin slab above it is one round of thinking. The arrows at the top are what comes out.</p>
     <div class="sum">
       <b>1.</b> Turn the board into numbers<br>
       <b>2.</b> Eight rounds of listen, then think<br>
       <b>3.</b> Score every move<br>
       <b>4.</b> Guess who's winning
     </div>
-    <p>The 64 squares stay laid out as a board the whole way up. That's the one idea to hold on to: Pawn keeps a list of numbers for each square, and keeps improving those 64 lists.</p>
-    <p class="small">Amber cells are positive numbers, blue are negative, dim ones are near zero. Hover any cell to read its real value. Drag to turn the view. Each chapter opens with a question. Answer it first, even if you're guessing.</p>
+    <p>The one idea to hold on to: Pawn keeps a list of 96 numbers for every square (people call a list like this a <b>vector</b>), and every round improves those 64 lists.</p>
+    <p class="small">On each slab, the white square is the bishop on g5. The brighter another square, the more its list looks like g5's. Drag to turn the view. Each chapter opens with a question. Answer it first, even if you're guessing.</p>
   </section>
 
   <section class="chapter" data-ch="input">
@@ -164,32 +166,34 @@ details.check p { margin: 8px 0 0; font-size: 16.5px; }
 
   <section class="chapter" data-ch="embed">
     <div class="n"><b>3 of 15</b> Stage 1: board into numbers</div>
-    <h2>Each square gets a name tag</h2>
-    <p class="q">White has knights on c3 and f3. Do those two squares get the same name tag?</p>
+    <h2>Each square becomes a list of 96 numbers</h2>
+    <p class="q">White has knights on c3 and f3. Do those two squares get the same list of numbers?</p>
     <div class="choices" data-q="embed">
-      <button class="choice" data-a="same">Yes, same piece, same tag</button>
+      <button class="choice" data-a="same">Yes, same piece, same list</button>
       <button class="choice" data-a="diff">No, they end up different</button>
       <button class="choice" data-a="idk">Not sure</button>
     </div>
     <div class="reveal" data-r="embed">
-      <p>Different. With only the piece part, the two knight tags match exactly: alike score <b class="num" data-f="knPiece"></b>. Add the square part and it drops to <b class="num" data-f="knSq"></b>. Same piece, different place, different tag.</p>
-      <p class="small">The alike score compares the pattern of two lists of numbers: 1 means they point exactly the same way, 0 means unrelated. People call it cosine similarity.</p>
+      <p>Very alike, but not the same. With only the piece part, the two knights' lists match exactly: alike score <b class="num" data-f="knPiece"></b>. Add the square part and it drops to <b class="num" data-f="knSq"></b>. Same piece, different place, slightly different list.</p>
+      <p class="small">The alike score compares the pattern of two lists: 1 means they point exactly the same way, 0 means unrelated, −1 means opposite. People call it cosine similarity.</p>
     </div>
-    <p>A single number like 2 ("our knight") is too thin to think with. So each square gets a <b>name tag</b>: a list of 96 numbers that describes it. On the right, each tower is one square's tag, one cell per number. Nobody wrote these numbers. Training found them. People call this an <b>embedding</b>.</p>
-    <p>The tag is four parts added together. Step through them on the right and watch each part drop onto the towers:</p>
+    <p>A single number like 2 ("our knight") is too thin to think with. So each square swaps it for a list of 96 numbers that describes it. People call a list like this a <b>vector</b>. Nobody wrote these numbers. Training found them.</p>
+    <p>Step 1 on the right shows one square's list. Each bar is one number: up is positive, down is negative. Click any square on the small board to see its list.</p>
+    <p>The list is four parts added together, number by number (step 2):</p>
     <div class="sum">
       the piece on it <span class="dim">(13 kinds, counting empty)</span><br>
       + which square it is <span class="dim">(64 of them)</span><br>
       + castling rights <span class="dim">(16 combinations)</span><br>
       + en passant file <span class="dim">(9 options, counting none)</span>
     </div>
-    <p>Castling and en passant aren't about one square, so the same part lands on all 64 towers. You can see it: every tower gets the identical stripe pattern.</p>
-    <p class="small">Shape: 64 squares × 96 numbers. All four parts share one colour scale, so you can compare them.</p>
+    <p>Castling and en passant aren't about one square, so every square gets the same castling part and the same en passant part. People call this starting list an <b>embedding</b>.</p>
+    <p>Put all 64 lists together and you get a table: 64 rows, one per square, and 96 columns (step 3). That table is what the model actually holds. Everything after this reads it and rewrites it.</p>
+    <p>Step 4: pick a square, and every other square lights up by how alike its list is. At the start, a list mostly says what piece is there. The two knights score <b class="num" data-f="knIn"></b>. The two white bishops, c4 and g5, score <b class="num" data-f="bishIn"></b>. Empty squares look like each other.</p>
   </section>
 
   <section class="chapter" data-ch="scores">
     <div class="n"><b>4 of 15</b> Stage 2: eight rounds</div>
-    <h2>Listen, step 1: every square scores every square</h2>
+    <h2>Listen: look for, offer, pass on</h2>
     <p class="q">The white bishop on g5 can take the black bishop on e7. In round 3, before any extra hints, which square do you think g5 scores highest?</p>
     <div class="choices" data-q="scores">
       <button class="choice" data-a="e7">e7, the bishop it can take</button>
@@ -199,10 +203,17 @@ details.check p { margin: 8px 0 0; font-size: 16.5px; }
     <div class="reveal" data-r="scores">
       <p><b data-f="rawTopSq"></b>, at <b class="num" data-f="rawTop"></b>. e7 comes second at <b class="num" data-f="rawE7"></b>. Close, but not first. Hold that thought for the next chapter.</p>
     </div>
-    <p>Each round has two steps. The first is <b>listen</b>: every square pulls in news from the squares that matter to it. To decide who matters, it first gives every square a score.</p>
-    <p>Each square makes two short lists of 24 numbers. One says "what I'm looking for". The other says "what I have to offer". The score for g5 → e7 is how well g5's looking-for list matches e7's offer list: multiply the matching numbers and add them up.</p>
-    <p>People call the two lists the <b>query</b> and the <b>key</b>.</p>
-    <p>Step 3 on the right shows all 64 × 64 = 4,096 scores at once. Each square holds a little board of its own: its score for every square. g5's little board is outlined.</p>
+    <p>Each round has two steps. The first is <b>listen</b>: every square pulls in news from the squares that matter to it. Follow the white bishop on g5.</p>
+    <p>From its 96 numbers, every square makes three short lists of 24 numbers:</p>
+    <div class="sum">
+      what I'm looking for<br>
+      what I have to offer<br>
+      what I'll pass on if you listen to me
+    </div>
+    <p>The model learned how to make these three lists. Nobody writes them. Step 1 on the right shows them for g5 and e7.</p>
+    <p>How much should g5 listen to e7? Match g5's "looking for" list against e7's "have to offer" list: multiply them number by number, then add it all up (step 2). Lists that line up give a high score.</p>
+    <p>g5 does this with every square. Step 3 puts g5's 64 scores on the board. Step 4 shows every square scoring every square: 64 × 64 = 4,096 scores.</p>
+    <p>People call the three lists the <b>query</b>, the <b>key</b> and the <b>value</b>.</p>
     <p class="small">Each square actually has 4 separate listeners. We follow listener 1 for now. Chapter 8 brings in the other three.</p>
   </section>
 
@@ -244,34 +255,34 @@ details.check p { margin: 8px 0 0; font-size: 16.5px; }
     <h2>Pulling in the news</h2>
     <p class="q">g5 gives e7 a <span data-f="shE7"></span> share. What does it do with that share?</p>
     <div class="choices" data-q="news">
-      <button class="choice" data-a="mix">Takes <span data-f="shE7"></span> of its news from e7's message</button>
+      <button class="choice" data-a="mix">Takes <span data-f="shE7"></span> of its news from e7's "pass on" list</button>
       <button class="choice" data-a="move">Moves its bishop to e7</button>
-      <button class="choice" data-a="del">Wipes e7's tag</button>
+      <button class="choice" data-a="del">Wipes e7's numbers</button>
     </div>
     <div class="reveal" data-r="news">
-      <p>It builds its news as a mix of everyone's messages: <span data-f="shE7"></span> from e7, <span data-f="shD8"></span> from d8, and small bits from the rest. Press <b>Mix by share</b> and watch the messages fly in, sized by their share.</p>
+      <p>It builds its news as a blend of everyone's "pass on" lists: <span data-f="shE7"></span> from e7, <span data-f="shD8"></span> from d8, and small bits from the rest. Press <b>Mix by share</b> and watch them fly in, sized by their share.</p>
     </div>
-    <p>Besides its two lists for scoring, every square has a third list of 24 numbers: its <b>message</b>, what it tells anyone who listens. On the right, each square's message stands on it.</p>
-    <p>g5's news is a weighted mix of all 64 messages. People call the message the <b>value</b>, so the three lists are query, key and value.</p>
+    <p>Remember the third list, "what I'll pass on if you listen to me". On the right, each square's 24-number pass-on list stands on its square.</p>
+    <p>g5's news is a blend of all 64 pass-on lists, weighted by its shares. This third list is the one people call the <b>value</b>.</p>
     <p class="small">Careful: "value" means something else in chapter 12. Same word, unrelated job.</p>
   </section>
 
   <section class="chapter" data-ch="heads">
     <div class="n"><b>8 of 15</b> Stage 2: eight rounds</div>
     <h2>Four listeners, then add</h2>
-    <p class="q">When g5's news arrives, what happens to what g5's tag said before?</p>
+    <p class="q">When g5's news arrives, what happens to g5's 96 numbers from before?</p>
     <div class="choices" data-q="resid">
-      <button class="choice" data-a="replace">It gets replaced by the news</button>
-      <button class="choice" data-a="add">It stays, and the news is added on top</button>
+      <button class="choice" data-a="replace">They get replaced by the news</button>
+      <button class="choice" data-a="add">They stay, and the news is added on top</button>
     </div>
     <div class="reveal" data-r="resid">
-      <p>It stays. The news is <b>added</b>, number by number. Here the news is <span data-f="newsRatio"></span> the size of the tag, so the old tag is still most of what's there.</p>
+      <p>They stay. The news is <b>added</b>, number by number. Here the news is <span data-f="newsRatio"></span> the size of g5's list, so the old numbers are still most of what's there.</p>
     </div>
-    <p>Each square has 4 listeners, and each listens for different things. For g5 in round 3, they go four separate ways (step 1 on the right). People call these listeners <b>attention heads</b>.</p>
-    <p class="small">Watch out: machine learning also uses "head" for something unrelated, the final pieces in chapters 11 and 12.</p>
-    <p>Each listener brings back 24 numbers. Side by side that's 4 × 24 = 96, the same length as the tag. One more learned mixing step, and the result is added to the tag.</p>
-    <div class="sum">new tag = old tag + news</div>
-    <p>Why add instead of replace? A step with nothing useful to say can add almost nothing, and the old information passes through untouched. People call the running tag the <b>residual stream</b>.</p>
+    <p>Each square has 4 listeners. Each listener makes its own three lists, so each one looks for different things. For g5 in round 3, they go four separate ways (step 1 on the right). People call each listener an <b>attention head</b>.</p>
+    <p class="small">Watch out: "head" also means something unrelated later, the move head and the value head in chapters 11 and 12. Same word, different job.</p>
+    <p>Each listener brings back 24 numbers. Side by side that's 4 × 24 = 96, the same length as g5's list. One more learned mixing step, and the result is added on (step 2).</p>
+    <div class="sum">new list = old list + news</div>
+    <p>Why add instead of replace? A step with nothing useful to say can add almost nothing, and the old information passes through untouched. People call this running list the <b>residual stream</b>.</p>
   </section>
 
   <section class="chapter" data-ch="think">
@@ -280,16 +291,16 @@ details.check p { margin: 8px 0 0; font-size: 16.5px; }
     <p class="q">During the think step, can g5 look at other squares?</p>
     <div class="choices" data-q="think">
       <button class="choice" data-a="yes">Yes, it keeps listening</button>
-      <button class="choice" data-a="no">No, each square works only on its own tag</button>
+      <button class="choice" data-a="no">No, each square works only on its own list</button>
     </div>
     <div class="reveal" data-r="think">
-      <p>No. Listening is over. Every square runs the same small calculator on its own tag, separately. Anything g5 learned about e7 is already in its tag from the listen step.</p>
+      <p>No. Listening is over. Every square runs the same small calculator on its own list, separately. Anything g5 learned about e7 is already in its numbers from the listen step.</p>
     </div>
-    <p>The second step of a round is <b>think</b>. Each tag gets stretched from 96 numbers out to 208, then squeezed back to 96. The wide middle is room to work things out. Then the result is added to the tag, just like the news.</p>
-    <p>Step through it on the right. The towers grow to 208 cells, then shrink back.</p>
+    <p>The second step of a round is <b>think</b>. Each square's 96 numbers get stretched out to 208, then squeezed back to 96. The wide middle is room to work things out. Then the result is added on, just like the news.</p>
+    <p>Step through it on the right for g5, or click another square on the small board.</p>
     <p>In the wide middle, most numbers switch off: <b data-f="hiddenOff"></b> of g5's 208 are near zero. Each square only uses the few that fit its situation. People call this calculator an <b>MLP</b>.</p>
-    <div class="sum">one round = listen, then think<br>new tag = old tag + news + what it worked out</div>
-    <p class="small">Before each step, the tag is rescaled to a standard size so the numbers don't run away. People call that normalization.</p>
+    <div class="sum">one round = listen, then think<br>new list = old list + news + what it worked out</div>
+    <p class="small">Before each step, the list is rescaled to a standard size so the numbers don't run away. People call that normalization.</p>
   </section>
 
   <section class="chapter" data-ch="rounds">
@@ -304,10 +315,13 @@ details.check p { margin: 8px 0 0; font-size: 16.5px; }
     <div class="reveal" data-r="stack">
       <p>Each round builds on the last. Squares can only hear what other squares already know, so news travels further with every round. And it's facts about facts: "my bishop can reach e7" plus "e7 is guarded" becomes "that trade is safe".</p>
     </div>
-    <p>People call each round a <b>layer</b>. On the right, the start tags sit on the lowest glass sheet and each round is one sheet higher. g5's tower is drawn thicker all the way up.</p>
-    <p>Track how g5's tag changes, using the alike score from chapter 3:</p>
-    <p>Round 1 rewrites it almost completely: alike to the start only <b class="num" data-f="sim1"></b>. Rounds 2 to 7 polish: each stays <b class="num" data-f="midRange"></b> alike to the round before. Round 8 rewrites it again, only <b class="num" data-f="sim8"></b> alike to round 7, to get it ready for the answer.</p>
-    <p class="small">Click any tower to track a different square. The table updates with its real numbers.</p>
+    <p>People call each round a <b>layer</b>. After every round, each square still has 96 numbers. Three ways to see what changed, on the right:</p>
+    <p><b>1. How much g5 changed.</b> Round 1 rewrites g5's list almost completely: alike to the start only <b class="num" data-f="sim1"></b>. Rounds 2 to 7 polish: each stays <b class="num" data-f="midRange"></b> alike to the round before. Round 8 rewrites it again, only <b class="num" data-f="sim8"></b> alike to round 7, to get it ready for the answer.</p>
+    <p><b>2. Which squares are alike.</b> Pick a square and a round. At the input, a list mostly says what piece is there: the two knights score <b class="num" data-f="knIn"></b>. Round by round that fades (<b class="num" data-f="kn3"></b> after round 3, <b class="num" data-f="kn8"></b> after round 8) and the position takes over.</p>
+    <p>Try e7 after round 8. The black bishop's list now looks most like <b data-f="e7top"></b>: all three are empty squares White can move to, and the g5 bishop can reach f4 and h4. On average, empty squares White can move to score <b class="num" data-f="e7dest"></b> with e7. The other empty squares score <b class="num" data-f="e7other"></b>.</p>
+    <p><b>3. A map of all 64.</b> Each dot is one square's list, squashed onto a flat page so that similar lists sit close together. Press <b>Play rounds</b> to watch it move.</p>
+    <p data-f="pcaStory"></p>
+    <p class="small">Before comparing, I subtract the average of the 64 lists. One of the 96 numbers grows huge (about <span data-f="bigDim"></span> after round 1) and is nearly the same on every square, so without this every pair would look alike. The map squashes 96 numbers into 2 with a standard method called PCA. It keeps the biggest differences and drops the rest, so distances on it are only rough.</p>
   </section>
 
   <section class="chapter" data-ch="move">
@@ -322,7 +336,7 @@ details.check p { margin: 8px 0 0; font-size: 16.5px; }
     <div class="reveal" data-r="move">
       <p>4,096: every from-square with every to-square, 64 × 64. Most are nonsense. The top illegal pair here is <span data-f="badPair"></span> at <span data-f="badLogit"></span>, far below Bxe7's <span data-f="topLogit"></span>.</p>
     </div>
-    <p>After 8 rounds, Pawn needs an answer. The piece that turns tags into move scores is called the <b>move head</b>. Here "head" just means "final piece that gives an answer". Nothing to do with listeners.</p>
+    <p>After 8 rounds, Pawn needs an answer. The piece that turns the 64 lists into move scores is called the <b>move head</b>. Here "head" just means "final piece that gives an answer". Nothing to do with listeners.</p>
     <p>Each square makes two short lists of 32 numbers: a <b>from</b> list ("good to move a piece from here?") and a <b>to</b> list ("good to move a piece here?").</p>
     <div class="sum">score of g5 → e7 = how well g5's from list matches e7's to list</div>
     <p>Then: score all 4,096 pairs, drop the illegal ones (<span data-f="legalN"></span> survive), and turn the rest into percentages with softmax, the same rule from chapter 6.</p>
@@ -341,7 +355,7 @@ details.check p { margin: 8px 0 0; font-size: 16.5px; }
     <div class="reveal" data-r="value">
       <p>Extra practice. Both final pieces read the same 8 rounds. To judge who's winning, those rounds have to notice material, king safety and threats, and that helps the move head too.</p>
     </div>
-    <p>This second final piece is the <b>value head</b>. It averages all 64 tags into one list of 96, squeezes that to 32 numbers, then to a single number: the chance the side to move wins.</p>
+    <p>This second final piece is the <b>value head</b>. It averages the 64 lists into one list of 96, squeezes that to 32 numbers, then to a single number: the chance the side to move wins.</p>
     <p>Here Pawn gives White <b data-f="win"></b>. A balanced opening with a small edge for White.</p>
   </section>
 
@@ -359,7 +373,7 @@ details.check p { margin: 8px 0 0; font-size: 16.5px; }
       <p>Think. The MLP holds <span data-f="pmlp"></span> numbers, about half the model. Each round has three tables of 96 × 208 = 19,968 numbers, and there are 8 rounds.</p>
       <p>Listen comes next at <span data-f="pattn"></span>. The two final pieces hold under 10,000 together. Picking a move from a well-understood board is the easy part.</p>
     </div>
-    <p>Everything so far ran on learned numbers, the knobs training turns. People call them <b>parameters</b> or <b>weights</b>. They're not the cells you've been hovering, which change with every position. Parameters stay fixed once training ends.</p>
+    <p>Everything so far ran on learned numbers, the knobs training turns. People call them <b>parameters</b> or <b>weights</b>. They're not the numbers in the square lists you've been looking at, which change with every position. Parameters stay fixed once training ends.</p>
     <p>On the right, each cube is 1,000 parameters, stacked by part.</p>
     <p class="small">Counted from the real model file. Labels appear once you answer.</p>
   </section>
@@ -374,7 +388,7 @@ details.check p { margin: 8px 0 0; font-size: 16.5px; }
       <button class="choice" data-a="last">Just the last round</button>
     </div>
     <div class="reveal" data-r="train">
-      <p>Every number. The grade travels back down through both final pieces, all 8 rounds, and into the name tags. Each number moves a tiny bit in whichever direction would have made the guess better.</p>
+      <p>Every number. The grade travels back down through both final pieces, all 8 rounds, and into the starting lists. Each number moves a tiny bit in whichever direction would have made the guess better.</p>
     </div>
     <p>All <span data-f="ptotal"></span> numbers started random. Learning is one loop:</p>
     <div class="sum">guess → get graded against Stockfish → nudge every number a little<br><span class="dim">repeated 180 million times</span></div>
@@ -391,11 +405,11 @@ details.check p { margin: 8px 0 0; font-size: 16.5px; }
     <textarea id="mine" placeholder="Pawn turns the board into..."></textarea>
     <button class="pbtn" id="saveMine">Save, then compare</button>
     <div class="reveal" data-r="feynman">
-      <p>Pawn gives every square a name tag of 96 numbers, always looking from the side to move. Eight rounds over, every square listens to the squares that matter to it and then thinks on its own, adding what it learned to its tag. At the end, each square makes a from list and a to list, every legal from-to match becomes a percentage, and the biggest one is the move.</p>
+      <p>Pawn gives every square a list of 96 numbers, always looking from the side to move. Eight rounds over, every square listens to the squares that matter to it and then thinks on its own, adding what it learned to its list. At the end, each square makes a from list and a to list, every legal from-to match becomes a percentage, and the biggest one is the move.</p>
       <p>Check yourself:</p>
       <details class="check"><summary>Why flip the board for Black?</summary><p>So the side to move always plays up the board. The model only learns chess from one side.</p></details>
-      <details class="check"><summary>What shape is the data inside a round?</summary><p>64 squares × 96 numbers. It stays that shape through all 8 rounds. Only the think step briefly widens it to 208.</p></details>
-      <details class="check"><summary>What does one round do?</summary><p>Listen (score every square, add the geometry hint, turn scores into shares, mix in the messages), then think (each square alone). Both steps add to the tag instead of replacing it.</p></details>
+      <details class="check"><summary>What shape is the data inside a round?</summary><p>A table of 64 rows (one per square) × 96 numbers. It stays that shape through all 8 rounds. Only the think step briefly widens it to 208.</p></details>
+      <details class="check"><summary>What does one round do?</summary><p>Listen (match "looking for" against "have to offer", add the geometry hint, turn scores into shares, blend in the "pass on" lists), then think (each square alone). Both steps add to the list instead of replacing it.</p></details>
       <details class="check"><summary>Why did e7 win g5's attention in round 3?</summary><p>Its raw score was second, behind e6. The geometry hint raised e7 and lowered e6, and softmax turned e7's lead into a two-thirds share.</p></details>
       <details class="check"><summary>Why 8 rounds instead of 1?</summary><p>Each round builds on the last. News travels further each round, and later rounds combine facts into facts about facts.</p></details>
       <details class="check"><summary>Why 4,096 move scores?</summary><p>64 from-squares times 64 to-squares. Illegal ones are dropped and the rest become percentages.</p></details>
@@ -408,6 +422,7 @@ details.check p { margin: 8px 0 0; font-size: 16.5px; }
 <section class="stage" id="stage" aria-label="3D view of the model">
   <div class="loading" id="loading">Loading the model's numbers</div>
   <div class="labels" id="labels"></div>
+  <div class="flat" id="flat"></div>
   <div class="cap"><div class="t" id="capT"></div><div class="s" id="capS"></div></div>
   <div class="key" id="key"></div>
   <div class="panel" id="panel">
@@ -423,22 +438,22 @@ details.check p { margin: 8px 0 0; font-size: 16.5px; }
   <dl>
     <dt>Model</dt><dd>The whole machine: board in, move out. Here, Pawn.</dd>
     <dt>Token</dt><dd>One item in the list the model reads. For Pawn, one square's number (0 to 12).</dd>
-    <dt>Name tag (embedding)</dt><dd>The 96 numbers that describe one square. A learned code nobody wrote.</dd>
-    <dt>Vector</dt><dd>Just a list of numbers, like a name tag.</dd>
+    <dt>Vector</dt><dd>A list of numbers. Each square's 96 numbers are a vector.</dd>
+    <dt>Embedding</dt><dd>The first list of 96 numbers a square gets. A learned code nobody wrote.</dd>
     <dt>Shape</dt><dd>How many numbers, in what layout. "64 × 96" means 64 squares with 96 numbers each.</dd>
-    <dt>Alike score (cosine similarity)</dt><dd>How much two lists point the same way. 1 means identical pattern, 0 unrelated.</dd>
+    <dt>Alike score (cosine similarity)</dt><dd>How much two lists point the same way. 1 means identical pattern, 0 unrelated, −1 opposite.</dd>
+    <dt>PCA</dt><dd>A standard way to squash many numbers down to 2, so lists can be drawn as dots. Distances become rough.</dd>
     <dt>Round (layer)</dt><dd>One pass of listen, then think. Pawn does 8.</dd>
     <dt>Listen (attention)</dt><dd>Each square pulls in news from the squares that matter to it.</dd>
-    <dt>Query and key</dt><dd>Two short lists per square: what it looks for, and what it offers. Their match is the score.</dd>
-    <dt>Value (in attention)</dt><dd>A square's message, what it tells anyone who listens. Unrelated to the value head.</dd>
+    <dt>Query, key and value</dt><dd>Three short lists each square makes from its 96 numbers: what it's looking for, what it has to offer, and what it passes on to anyone who listens. Unrelated to the value head.</dd>
     <dt>Score</dt><dd>A raw number for how much one square should listen to another. Any size, even negative.</dd>
     <dt>Share</dt><dd>A score turned into a percentage. A square's 64 shares add up to 100%.</dd>
     <dt>Softmax</dt><dd>The rule that turns scores into shares: bigger score, much bigger share.</dd>
     <dt>Attention head</dt><dd>One of the 4 separate listeners in a listen step. Each listens for different things.</dd>
     <dt>GAB</dt><dd>A geometry hint added to the scores, mixed from 16 learned board-shape maps.</dd>
-    <dt>Think (MLP)</dt><dd>A small calculator each square runs on its own tag: stretch to 208 numbers, squeeze back to 96.</dd>
-    <dt>Residual stream</dt><dd>The running name tag. Each step adds to it instead of overwriting it.</dd>
-    <dt>Normalization (norm)</dt><dd>Rescaling a tag to a standard size so its numbers don't run away.</dd>
+    <dt>Think (MLP)</dt><dd>A small calculator each square runs on its own list: stretch to 208 numbers, squeeze back to 96.</dd>
+    <dt>Residual stream</dt><dd>A square's running list of 96 numbers. Each step adds to it instead of overwriting it.</dd>
+    <dt>Normalization (norm)</dt><dd>Rescaling a list to a standard size so its numbers don't run away.</dd>
     <dt>Output head</dt><dd>A small final piece that turns understanding into an answer. Unrelated to attention heads.</dd>
     <dt>Move head</dt><dd>The final piece that scores all 4,096 from-to pairs.</dd>
     <dt>Value head</dt><dd>The final piece that gives the chance the side to move wins.</dd>
@@ -486,7 +501,304 @@ function pscale(arrs, q = 0.98) {   // colour scale for a tensor: 98th percentil
   const all = []; const walk = a => { if (typeof a === "number") all.push(Math.abs(a)); else for (const x of a) walk(x); }; walk(arrs);
   all.sort((a, b) => a - b); return Math.max(1e-6, all[Math.floor(q * (all.length - 1))]);
 }
-const tagAt = l => l === 0 ? D.embed.sum : D.layers[l - 1].resid;   // 0 = start, l = after round l
+/* VECVIEWS START: flat views of the per-square lists (shared with the other page; keep the two copies identical) */
+const VV = (() => {
+/* Flat views of the per-square lists of 96 numbers, shared by lesson-arch.html and tour.html.
+   Everything is drawn on one 2D canvas from the real arch.json data:
+     strips  one or a few lists as bar strips (up = positive, down = negative)
+     table   the 64 x 96 table the model holds, one row per square
+     sim     the board, every square coloured by how alike its list is to one chosen square
+     pca     the 64 lists squashed to 2D, one dot per square, animated across rounds
+     change  how much one square's list changed in each round                                  */
+
+const FILES = "abcdefgh";
+const sqName = s => FILES[s % 8] + (Math.floor(s / 8) + 1);
+const POS = [242, 164, 58], NEG = [63, 155, 230], ZERO = [50, 61, 58];
+function colour(v, s) {
+  const t = Math.min(1, Math.abs(v) / s), e = Math.pow(t, 0.7), c = v >= 0 ? POS : NEG;
+  return `rgb(${(ZERO[0] + (c[0] - ZERO[0]) * e) | 0},${(ZERO[1] + (c[1] - ZERO[1]) * e) | 0},${(ZERO[2] + (c[2] - ZERO[2]) * e) | 0})`;
+}
+function pscale(a, q = 0.98) {
+  const all = []; const walk = x => { if (typeof x === "number") all.push(Math.abs(x)); else for (const y of x) walk(y); }; walk(a);
+  all.sort((p, r) => p - r); return Math.max(1e-6, all[Math.floor(q * (all.length - 1))]);
+}
+const fmt = (v, d = 2) => (v < 0 ? "−" : "") + Math.abs(v).toFixed(d);
+const dot = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
+const cosRaw = (a, b) => dot(a, b) / Math.sqrt(dot(a, a) * dot(b, b));
+const PIECE = { P: "pawn", N: "knight", B: "bishop", R: "rook", Q: "queen", K: "king" };
+const SANS = '"IBM Plex Sans", -apple-system, system-ui, sans-serif', SERIF = '"Newsreader", Georgia, serif';
+
+/* ---------------- the numbers ---------------- */
+function prepare(D) {
+  const tok = D.tokens;
+  const code = s => tok[s] ? (tok[s] <= 6 ? "w" : "b") + "PNBRQK"[(tok[s] - 1) % 6] : null;
+  const words = s => { const c = code(s); return c ? `${c[0] === "w" ? "white" : "black"} ${PIECE[c[1]]} on ${sqName(s)}` : `empty square ${sqName(s)}`; };
+  const short = s => { const c = code(s); return c ? `${PIECE[c[1]]} on ${sqName(s)}` : `empty ${sqName(s)}`; };
+  const rounds = [D.embed.sum, ...D.layers.map(L => L.resid)];
+  // compare after subtracting the board's average list: one of the 96 numbers is huge and
+  // nearly the same on every square, and would otherwise make every pair look alike
+  const unit = rounds.map(X => {
+    const m = new Array(96).fill(0); for (const r of X) for (let k = 0; k < 96; k++) m[k] += r[k] / 64;
+    return X.map(r => { const c = r.map((v, k) => v - m[k]), n = Math.sqrt(dot(c, c)); return c.map(v => v / n); });
+  });
+  const simCache = {};
+  const sim = r => simCache[r] ||= unit[r].map(a => unit[r].map(b => dot(a, b)));
+  // PCA per round on those unit lists, each round turned to line up with the one before
+  const pca = [];
+  for (let r = 0; r < rounds.length; r++) {
+    const N = unit[r], mu = new Array(96).fill(0); for (const v of N) for (let k = 0; k < 96; k++) mu[k] += v[k] / 64;
+    const Z = N.map(v => v.map((x, k) => x - mu[k])), G = Z.map(a => Z.map(b => dot(a, b)));
+    const vecs = [];
+    for (let c = 0; c < 2; c++) {
+      let v = Array.from({ length: 64 }, (_, i) => Math.sin(i * 12.9898 + c * 78.233) + 0.01);
+      for (let it = 0; it < 500; it++) {
+        let w = G.map(row => dot(row, v));
+        for (const u of vecs) { const p = dot(w, u.v); w = w.map((x, i) => x - p * u.v[i]); }
+        const n = Math.sqrt(dot(w, w)); v = w.map(x => x / n);
+      }
+      vecs.push({ v, lam: dot(G.map(row => dot(row, v)), v) });
+    }
+    let Y = Array.from({ length: 64 }, (_, i) => [vecs[0].v[i] * Math.sqrt(vecs[0].lam), vecs[1].v[i] * Math.sqrt(vecs[1].lam)]);
+    if (r > 0) {   // best rotation or mirror onto the previous round, so the animation doesn't spin
+      const A = pca[r - 1].raw; let best = null;
+      for (const flip of [1, -1]) for (let a = 0; a < 720; a++) {
+        const th = a * Math.PI / 360, c = Math.cos(th), s = Math.sin(th);
+        let e = 0; for (let i = 0; i < 64; i++) { const x = Y[i][0], y = Y[i][1] * flip, X = c * x - s * y, YY = s * x + c * y; e += (X - A[i][0]) ** 2 + (YY - A[i][1]) ** 2; }
+        if (!best || e < best.e) best = { e, c, s, flip };
+      }
+      Y = Y.map(([x, y]) => { y *= best.flip; return [best.c * x - best.s * y, best.s * x + best.c * y]; });
+    }
+    const tot = Z.reduce((a, z) => a + dot(z, z), 0);
+    const m = Math.max(...Y.map(p => Math.max(Math.abs(p[0]), Math.abs(p[1]))));
+    pca.push({ raw: Y, xy: Y.map(p => [p[0] / m, p[1] / m]), kept: (vecs[0].lam + vecs[1].lam) / tot });
+  }
+  const change = sq => rounds.slice(1).map((X, l) => 1 - cosRaw(rounds[l][sq], X[sq]));
+  return { D, tok, code, words, short, rounds, sim, pca, change };
+}
+
+/* ---------------- piece pictures ---------------- */
+const IMG = {};
+let onImg = () => {};
+function img(code) {
+  if (!IMG[code]) { const im = new Image(); im.src = `/static/pieces/${code}.svg`; im.onload = () => onImg(); IMG[code] = im; }
+  return IMG[code].complete && IMG[code].naturalWidth ? IMG[code] : null;
+}
+
+/* ---------------- the canvas ---------------- */
+class Flat {
+  constructor(el, V) {
+    this.el = el; this.V = V; this.spec = null; this.u = 1; this.hot = []; this.hover = null;
+    this.cv = document.createElement("canvas"); this.cv.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block";
+    el.appendChild(this.cv); this.ctx = this.cv.getContext("2d");
+    onImg = () => this.draw();
+    "wP wN wB wR wQ wK bP bN bB bR bQ bK".split(" ").forEach(img);
+    new ResizeObserver(() => this.draw()).observe(el);
+  }
+  set(spec, u = 1) { this.spec = spec; this.u = u; this.draw(); }
+  draw() {
+    const el = this.el, W = el.clientWidth, H = el.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
+    if (this.cv.width !== Math.round(W * dpr) || this.cv.height !== Math.round(H * dpr)) { this.cv.width = Math.round(W * dpr); this.cv.height = Math.round(H * dpr); }
+    const g = this.ctx; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); this.hot = [];
+    if (!this.spec || W < 50 || H < 50) return;
+    ({ strips: drawStrips, table: drawTable, sim: drawSim, pca: drawPca, change: drawChange })[this.spec.type].call(this, g, W, H, this.spec);
+  }
+  /* hit areas: {x, y, w, h, sq?, tip} or {cx, cy, r, sq, tip} */
+  at(x, y) {
+    let best = null;
+    for (const h of this.hot) {
+      if (h.r != null) { const d = Math.hypot(x - h.cx, y - h.cy); if (d <= h.r && (!best || d < best.d)) best = { ...h, d }; }
+      else if (x >= h.x && x < h.x + h.w && y >= h.y && y < h.y + h.h) best = h;
+    }
+    return best;
+  }
+}
+
+function text(g, s, x, y, { size = 13, weight = 400, colr = "#e9ece6", align = "left", base = "alphabetic", font = SANS } = {}) {
+  g.font = `${weight} ${size}px ${font}`; g.fillStyle = colr; g.textAlign = align; g.textBaseline = base; g.fillText(s, x, y);
+}
+
+/* a small board: pieces, optional square colours, a highlighted square. Squares are clickable. */
+function miniBoard(F, g, x0, y0, size, { fill = null, sel = null, hl = null, label = true, values = null, tip = null } = {}) {
+  const V = F.V, c = size / 8;
+  for (let s = 0; s < 64; s++) {
+    const f = s % 8, r = Math.floor(s / 8), x = x0 + f * c, y = y0 + (7 - r) * c, light = (f + r) % 2 === 1;
+    g.fillStyle = fill ? fill(s) : light ? "#cdb489" : "#7a5434"; g.fillRect(x, y, c, c);
+    if (fill) { g.strokeStyle = "rgba(10,14,13,.55)"; g.lineWidth = 1; g.strokeRect(x + 0.5, y + 0.5, c - 1, c - 1); }
+    const code = V.code(s), im = code && img(code);
+    if (im) g.drawImage(im, x + c * 0.1, y + c * (values ? 0.04 : 0.1), c * 0.8, c * 0.8);
+    if (values && c > 34) text(g, values(s), x + c - 4, y + c - 4, { size: Math.min(12, c * 0.22), weight: 500, align: "right", colr: "rgba(255,255,255,.92)" });
+    F.hot.push({ x, y, w: c, h: c, sq: s, tip: tip ? tip(s) : V.words(s) });
+  }
+  const box = (s, colr, w) => { const f = s % 8, r = Math.floor(s / 8); g.strokeStyle = colr; g.lineWidth = w; g.strokeRect(x0 + f * c + w / 2, y0 + (7 - r) * c + w / 2, c - w, c - w); };
+  if (hl != null) box(hl, "#9fd3ff", 3);
+  if (sel != null) box(sel, "#fff6df", 4);
+  if (label) for (let i = 0; i < 8; i++) {
+    text(g, FILES[i], x0 + (i + 0.5) * c, y0 + size + 14, { size: 11.5, align: "center", colr: "#a7b3ae" });
+    text(g, String(i + 1), x0 - 8, y0 + (7.5 - i) * c, { size: 11.5, align: "center", base: "middle", colr: "#a7b3ae" });
+  }
+}
+
+/* ---- strips: groups side by side, each a column of labelled rows ---- */
+function drawStrips(g, W, H, sp) {
+  // centre the whole thing vertically when it is shorter than the space
+  const need = Math.max(...sp.groups.map(G => (G.title ? 34 : 0) + G.rows.length * Math.min(sp.rowH || 96, (H - (G.title ? 34 : 0) - 4) / G.rows.length)));
+  const oy = Math.max(0, Math.floor((H - need) * 0.4)), n0 = this.hot.length;
+  g.save(); g.translate(0, oy); drawStripsAt.call(this, g, W, H - oy, sp); g.restore();
+  for (let i = n0; i < this.hot.length; i++) this.hot[i].y += oy;
+}
+function drawStripsAt(g, W, H, sp) {
+  let x0 = 0;
+  if (sp.board) {   // pick-a-square board on the left
+    const bs = Math.min(200, H * 0.45, W * 0.22);
+    text(g, sp.board.title || "click a square", 14, 18, { size: 12.5, colr: "#a7b3ae" });
+    miniBoard(this, g, 16, 28, bs, { sel: sp.board.sel });
+    x0 = bs + 52;
+  }
+  const groups = sp.groups, gap = 44, gw = (W - x0 - gap * (groups.length - 1)) / groups.length;
+  const maxLen = sp.maxLen || Math.max(...groups.flatMap(G => G.rows.map(r => r.vals.length)));
+  groups.forEach((G, gi) => {
+    const gx = x0 + gi * (gw + gap), n = G.rows.length;
+    const ind = G.rows.some(r => r.op) ? 22 : 0;
+    let y = 0;
+    if (G.title) { text(g, G.title, gx, 20, { size: 17, weight: 500, font: SERIF }); y = 34; }
+    const rowH = Math.min(sp.rowH || 96, (H - y - 4) / n), barH = Math.max(18, rowH - 30), cw = (gw - (G.rows.some(r => r.op) ? 22 : 0)) / maxLen;
+    G.rows.forEach((R, ri) => {
+      const top = y + ri * rowH, mid = top + 22 + barH / 2, s = R.s || pscale(R.vals), len = R.vals.length;
+      const lx = gx + ind;
+      if (R.op) text(g, R.op, gx + 4, mid, { size: 22, weight: 500, base: "middle", colr: "#e8d9b5" });
+      text(g, R.label, lx, top + 15, { size: 13, weight: 500, colr: R.hl ? "#f5c45e" : "#e9ece6" });
+      if (R.note) { g.font = `500 13px ${SANS}`; const w = g.measureText(R.label).width; text(g, R.note, lx + w + 10, top + 15, { size: 12.5, colr: "#a7b3ae" }); }
+      const span = Math.min(len * cw, gw - ind), c = span / len;
+      g.fillStyle = "rgba(233,236,230,.05)"; g.fillRect(lx, top + 22, span, barH);
+      g.fillStyle = "rgba(233,236,230,.25)"; g.fillRect(lx, mid - 0.5, span, 1);
+      for (let k = 0; k < len; k++) {
+        const v = R.vals[k], t = Math.min(1, Math.abs(v) / s), h = Math.max(1, t * barH / 2), x = lx + k * c;
+        g.fillStyle = colour(v, s); g.fillRect(x + c * 0.12, v >= 0 ? mid - h : mid, Math.max(1, c * 0.76), h);
+        this.hot.push({ x, y: top + 22, w: c, h: barH, tip: `${R.label}: number ${k + 1} of ${len} is <b>${fmt(v, Math.abs(v) < 100 ? 2 : 0)}</b>` });
+      }
+      if (R.mark) for (const k of R.mark) { g.strokeStyle = "#fff6df"; g.lineWidth = 1.5; g.strokeRect(lx + k * c + 0.5, top + 22.5, c - 1, barH - 1); }
+    });
+  });
+}
+
+/* ---- table: 64 rows x 96 columns, with a board that lights up the hovered row ---- */
+function drawTable(g, W, H, sp) {
+  const V = this.V, M = sp.M, s = pscale(M), labW = 54, top = 34, bs = Math.min(230, W * 0.24);
+  const tw = Math.min(96 * 7.5, W - labW - bs - 60), cw = tw / 96, rh = Math.min(10, (H - top - 6) / 64), th = rh * 64;
+  const x0 = labW, hov = this.hover && this.hover.row != null ? this.hover.row : null, sel = sp.sel != null ? sp.sel : hov;
+  text(g, "96 columns: number 1 to 96 of each list", x0, 14, { size: 12.5, colr: "#a7b3ae" });
+  text(g, `64 rows, one per square`, x0, 28, { size: 12.5, colr: "#a7b3ae" });
+  for (let r = 0; r < 64; r++) {
+    const y = top + r * rh;
+    for (let k = 0; k < 96; k++) { g.fillStyle = colour(M[r][k], s); g.fillRect(x0 + k * cw, y, Math.ceil(cw), Math.ceil(rh)); }
+    if (rh >= 7) {
+      const code = V.code(r), im = code && img(code);
+      text(g, sqName(r), labW - 6, y + rh / 2 + 0.5, { size: Math.min(10.5, rh), align: "right", base: "middle", colr: r === sel ? "#fff6df" : "#85908c" });
+      if (im) g.drawImage(im, labW - 6 - 30, y - 1, rh + 2, rh + 2);
+    }
+    this.hot.push({ x: 0, y, w: x0 + tw, h: rh, row: r, sq: r, tip: `row ${r + 1}: ${V.words(r)}` });
+  }
+  if (sel != null) { g.strokeStyle = "#fff6df"; g.lineWidth = 1.5; g.strokeRect(x0 - 0.5, top + sel * rh - 0.5, tw + 1, rh + 1); }
+  const bx = x0 + tw + 40, by = top + 4;
+  text(g, sel != null ? V.words(sel) : "hover a row", bx, by - 10, { size: 12.5, colr: "#e9ece6" });
+  miniBoard(this, g, bx, by, bs, { hl: sel });
+  // the board's hit areas should not steal hover from the rows: keep them, they report the same square
+  for (const h of this.hot) if (h.row == null && h.sq != null) h.row = h.sq;
+  const ky = by + bs + 40;
+  text(g, "colour of a cell", bx, ky, { size: 12, colr: "#a7b3ae" });
+  const grd = g.createLinearGradient(bx, 0, bx + bs, 0); grd.addColorStop(0, colour(-1, 1)); grd.addColorStop(0.5, colour(0, 1)); grd.addColorStop(1, colour(1, 1));
+  g.fillStyle = grd; g.fillRect(bx, ky + 7, bs, 8);
+  text(g, "negative", bx, ky + 30, { size: 11.5, colr: "#a7b3ae" }); text(g, "near 0", bx + bs / 2, ky + 30, { size: 11.5, colr: "#a7b3ae", align: "center" }); text(g, "positive", bx + bs, ky + 30, { size: 11.5, colr: "#a7b3ae", align: "right" });
+}
+
+/* ---- sim: the board coloured by how alike each square's list is to the chosen one ---- */
+const roundName = r => r === 0 ? "the input, before any round" : `after round ${r}`;
+function drawSim(g, W, H, sp) {
+  const V = this.V, C = V.sim(sp.round)[sp.sq], size = Math.min(H - 52, W - 300), x0 = Math.max(24, (W - size - 260) / 2), y0 = 36;
+  text(g, `How alike each square is to the ${V.short(sp.sq)}`, x0, 15, { size: 17, weight: 500, font: SERIF });
+  text(g, roundName(sp.round), x0, 31, { size: 12.5, colr: "#a7b3ae" });
+  miniBoard(this, g, x0, y0, size, { fill: s => s === sp.sq ? "#e8d9b5" : colour(C[s], 1), sel: sp.sq, values: s => s === sp.sq ? "" : C[s].toFixed(2),
+    tip: s => s === sp.sq ? `${V.words(s)}: the square you picked` : `${V.words(s)}: alike score <b>${fmt(C[s])}</b>` });
+  // legend and the closest matches
+  const lx = x0 + size + 36; let y = y0 + 6;
+  text(g, "alike score", lx, y + 8, { size: 12.5, colr: "#a7b3ae" });
+  const grd = g.createLinearGradient(lx, 0, lx + 200, 0); grd.addColorStop(0, colour(-1, 1)); grd.addColorStop(0.5, colour(0, 1)); grd.addColorStop(1, colour(1, 1));
+  g.fillStyle = grd; g.fillRect(lx, y + 16, 200, 9);
+  text(g, "−1 opposite", lx, y + 40, { size: 11.5, colr: "#a7b3ae" }); text(g, "0", lx + 100, y + 40, { size: 11.5, colr: "#a7b3ae", align: "center" }); text(g, "+1 alike", lx + 200, y + 40, { size: 11.5, colr: "#a7b3ae", align: "right" });
+  y += 78;
+  text(g, "most alike", lx, y, { size: 12.5, colr: "#a7b3ae" });
+  const order = [...Array(64).keys()].filter(s => s !== sp.sq).sort((a, b) => C[b] - C[a]);
+  order.slice(0, sp.top || 5).forEach((s, i) => {
+    text(g, V.short(s), lx, y + 22 + i * 21, { size: 13.5 });
+    text(g, C[s].toFixed(2), lx + 200, y + 22 + i * 21, { size: 13.5, weight: 600, align: "right" });
+  });
+  if (sp.extra) sp.extra.forEach((line, i) => text(g, line, lx, y + 40 + (sp.top || 5) * 21 + i * 19, { size: 12.5, colr: "#e8d9b5" }));
+}
+
+/* ---- pca: 64 dots, one per square ---- */
+function drawPca(g, W, H, sp) {
+  const V = this.V, R = Math.max(0, Math.min(8, sp.r)), a = Math.floor(R), b = Math.min(8, a + 1), u = R - a, e = u * u * (3 - 2 * u);
+  const P = V.pca, size = Math.min(H - 70, W - 290), x0 = Math.max(24, (W - size - 250) / 2), y0 = 46, cx = x0 + size / 2, cy = y0 + size / 2, k = size / 2 * 0.88;
+  // round track
+  for (let r = 0; r <= 8; r++) {
+    const tx = x0 + r * (size / 8.6), on = Math.abs(R - r) < 0.5;
+    text(g, r === 0 ? "input" : String(r), tx, 16, { size: 13, weight: on ? 600 : 400, colr: on ? "#f5c45e" : "#74827c" });
+  }
+  text(g, R < 0.5 ? "The input, before any round" : `After round ${Math.round(R)}`, x0, 38, { size: 17, weight: 500, font: SERIF });
+  g.strokeStyle = "rgba(233,236,230,.12)"; g.lineWidth = 1; g.strokeRect(x0 + 0.5, y0 + 0.5, size - 1, size - 1);
+  const pos = s => { const p = P[a].xy[s], q = P[b].xy[s]; return [cx + (p[0] + (q[0] - p[0]) * e) * k, cy - (p[1] + (q[1] - p[1]) * e) * k]; };
+  const hl = new Set(sp.hl || []);
+  const order = [...Array(64).keys()].sort((p, q) => (V.code(p) ? 1 : 0) - (V.code(q) ? 1 : 0) || (hl.has(p) ? 1 : 0) - (hl.has(q) ? 1 : 0));
+  for (const s of order) {
+    const [x, y] = pos(s), code = V.code(s);
+    if (!code) {
+      g.beginPath(); g.arc(x, y, 5, 0, 2 * Math.PI);
+      g.fillStyle = s < 32 ? "#d9cfb6" : "#5f6f6a"; g.fill(); g.strokeStyle = "rgba(10,14,13,.6)"; g.lineWidth = 1; g.stroke();
+      this.hot.push({ cx: x, cy: y, r: 9, sq: s, tip: `${V.words(s)} (${s < 32 ? "White's half" : "Black's half"})` });
+    } else {
+      const im = img(code), r = 15;
+      g.beginPath(); g.arc(x, y, r, 0, 2 * Math.PI); g.fillStyle = code[0] === "w" ? "rgba(240,230,208,.22)" : "rgba(20,14,10,.55)"; g.fill();
+      g.strokeStyle = code[0] === "w" ? "rgba(240,230,208,.7)" : "rgba(160,140,120,.6)"; g.lineWidth = 1.2; g.stroke();
+      if (im) g.drawImage(im, x - r * 0.85, y - r * 0.85, r * 1.7, r * 1.7);
+      this.hot.push({ cx: x, cy: y, r: 16, sq: s, tip: V.words(s) });
+    }
+    if (hl.has(s)) {
+      g.beginPath(); g.arc(x, y, 20, 0, 2 * Math.PI); g.strokeStyle = "#f5c45e"; g.lineWidth = 2.5; g.stroke();
+      text(g, sqName(s), x + 23, y + 5, { size: 14, weight: 600, colr: "#f5c45e" });
+    }
+  }
+  // legend
+  const lx = x0 + size + 30; let y = y0 + 10;
+  const item = (draw, label) => { draw(lx + 10, y); text(g, label, lx + 30, y + 4.5, { size: 13 }); y += 28; };
+  item((x, yy) => { const im = img("wN"); g.beginPath(); g.arc(x, yy, 11, 0, 7); g.fillStyle = "rgba(240,230,208,.22)"; g.fill(); if (im) g.drawImage(im, x - 9, yy - 9, 18, 18); }, "White piece");
+  item((x, yy) => { const im = img("bN"); g.beginPath(); g.arc(x, yy, 11, 0, 7); g.fillStyle = "rgba(20,14,10,.55)"; g.fill(); if (im) g.drawImage(im, x - 9, yy - 9, 18, 18); }, "Black piece");
+  item((x, yy) => { g.beginPath(); g.arc(x, yy, 5, 0, 7); g.fillStyle = "#d9cfb6"; g.fill(); }, "empty, White's half");
+  item((x, yy) => { g.beginPath(); g.arc(x, yy, 5, 0, 7); g.fillStyle = "#5f6f6a"; g.fill(); }, "empty, Black's half");
+  y += 8;
+  ["Close dots = similar lists.", "96 numbers squashed into 2,", "so distances are only rough."].forEach((l, i) => text(g, l, lx, y + i * 18, { size: 12.5, colr: "#a7b3ae" }));
+  if (sp.note) text(g, sp.note, lx, y + 74, { size: 13, colr: "#e8d9b5" });
+}
+
+/* ---- change: how much one square's list moved each round ---- */
+function drawChange(g, W, H, sp) {
+  const V = this.V, ch = V.change(sp.sq), cw = Math.min(70, (W - 120) / 8), pw = cw * 8, x0 = Math.max(60, (W - pw) / 2), top = 70, ph = Math.min(300, H - top - 70), base = top + ph;
+  text(g, `How much the list for the ${V.short(sp.sq)} changed in each round`, x0 - 40, 20, { size: 17, weight: 500, font: SERIF });
+  text(g, "0 = no change, 1 = pointing a completely new way (1 minus the alike score to the round before)", x0 - 40, 40, { size: 12.5, colr: "#a7b3ae" });
+  for (const t of [0, 0.5, 1]) { const y = base - t * ph; g.fillStyle = "rgba(233,236,230,.14)"; g.fillRect(x0, y, pw, 1); text(g, t.toFixed(1), x0 - 10, y + 4, { size: 11.5, colr: "#74827c", align: "right" }); }
+  const big = ch.map(v => v > 0.3);
+  ch.forEach((v, i) => {
+    const h = Math.max(2, Math.min(1, v) * ph), x = x0 + i * cw + cw * 0.18;
+    g.fillStyle = big[i] ? "#f2a43a" : "#7d8a86"; g.fillRect(x, base - h, cw * 0.64, h);
+    text(g, v.toFixed(2), x + cw * 0.32, base - h - 7, { size: 13, weight: 600, align: "center", colr: big[i] ? "#f5c45e" : "#c9d1cc" });
+    text(g, `round ${i + 1}`, x + cw * 0.32, base + 18, { size: 12, align: "center", colr: "#a7b3ae" });
+    this.hot.push({ x: x0 + i * cw, y: top, w: cw, h: ph + 20, tip: `round ${i + 1}: alike score to the round before <b>${(1 - v).toFixed(2)}</b>` });
+  });
+}
+
+return { prepare, Flat, colour, roundName };
+})();
+/* VECVIEWS END */
+const V = VV.prepare(D);
 
 const F = {};   // facts quoted in the text
 {
@@ -508,6 +820,23 @@ const F = {};   // facts quoted in the text
   F.badPair = sqName(bi >> 6) + " → " + sqName(bi & 63); F.badLogit = fmt(D.logits[bi]); F.topLogit = fmt(D.legal[0].logit);
   F.legalN = D.legal.length; F.topP = pct(D.legal[0].p); F.win = pct(D.value.win);
   F.ptotal = big(D.params_total); F.pmlp = big(D.params.mlp); F.pattn = big(D.params.attention);
+}
+{
+  const S0 = V.sim(0), S8 = V.sim(8);
+  F.knIn = S0[18][21].toFixed(2); F.bishIn = S0[G5][26].toFixed(2); F.kn3 = V.sim(3)[18][21].toFixed(2); F.kn8 = S8[18][21].toFixed(2);
+  const e7 = [...Array(64).keys()].filter(s => s !== E7).sort((a, b) => S8[E7][b] - S8[E7][a]).slice(0, 3);
+  F.e7top = `${sqName(e7[0])} (${S8[E7][e7[0]].toFixed(2)}), ${sqName(e7[1])} (${S8[E7][e7[1]].toFixed(2)}) and ${sqName(e7[2])} (${S8[E7][e7[2]].toFixed(2)})`;
+  const dest = new Set(D.legal.map(m => m.i & 63)), empty = [...Array(64).keys()].filter(s => !D.tokens[s]);
+  console.assert(e7.every(s => !D.tokens[s] && dest.has(s)), "e7's closest squares are no longer all empty move targets");
+  const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
+  F.e7dest = fmt(avg(empty.filter(s => dest.has(s)).map(s => S8[E7][s]))); F.e7other = fmt(avg(empty.filter(s => !dest.has(s)).map(s => S8[E7][s])));
+  const R1 = D.layers[0].resid, m = R1[0].map((_, k) => avg(R1.map(r => r[k]))), kb = argmax(m.map(Math.abs));
+  F.bigDim = fmt(Math.round(m[kb] / 100) * 100, 0).replace(/(\d)(\d{3})$/, "$1,$2");
+  const grp = f => [...Array(64).keys()].filter(f), Wp = grp(s => D.tokens[s] >= 1 && D.tokens[s] <= 6), Bp = grp(s => D.tokens[s] > 6), EW = grp(s => !D.tokens[s] && s < 32);
+  const mean = (r, A, B) => avg(A.flatMap(i => B.filter(j => j !== i).map(j => V.sim(r)[i][j])));
+  F.pcaStory = `At the input there are three tidy clouds: White's pieces, Black's pieces and the empty squares, and the empty squares are already split by which half of the board they're on. `
+    + `Over the middle rounds the clouds loosen, and empty squares drift toward the pieces on their own half. Empty squares on White's half go from ${fmt(mean(0, EW, Wp))} alike to White's pieces at the input to ${fmt(mean(4, EW, Wp))} after round 4, while staying unlike Black's (${fmt(mean(4, EW, Bp))}). `
+    + `Round 8 reshuffles the picture for the answer. The black bishop on e7 leaves the black pieces (alike ${fmt(mean(0, [E7], Bp))} at the input, ${fmt(mean(8, [E7], Bp))} after round 8) and joins the empty squares on White's half (${fmt(mean(0, [E7], EW))} at the input, ${fmt(mean(8, [E7], EW))} after round 8).`;
 }
 document.querySelectorAll("[data-f]").forEach(el => el.textContent = F[el.dataset.f]);
 
@@ -703,19 +1032,17 @@ class Block {
     if (this.t >= 1) { if (!any) this.mesh.visible = false; this.arc = 0; }
   }
 }
-const tag = new Block(64 * 208, { shadow: true });    // 64 square towers, up to 208 cells tall
-const part = new Block(64 * 96, { shadow: true });    // an embedding part falling onto the towers
 const grid = new Block(4096);                         // 64 x 64: scores, shares, move scores
 const sheet = new Block(4096, { glow: 0.55 });        // the GAB hint sheet
 const small = new Block(64 * 64, { shadow: true });   // short per-square lists: q/k, v, from/to
 const flight = new Block(64 * 24, { glow: 0.6 });     // messages flying to g5
 const side = new Block(4 * 208, { shadow: true });    // g5's columns beside the board
-const stack = new Block(9 * 64 * 96);                 // the start tags plus 8 rounds
+const slabs = new Block(9 * 64, { glow: 0.5 });       // the input plus 8 rounds: each square coloured by how alike it is to g5
 const cubes = new Block(1100, { glow: 0.12, shadow: true });
 
 /* other scene objects */
 const plates = [];
-const STACK_Y0 = 1.6, STACK_GAP = 1.55, STACK_CELL = 0.0105;
+const STACK_Y0 = 1.6, STACK_GAP = 1.55;
 for (let l = 0; l < 9; l++) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.04, 8.4), new THREE.MeshStandardMaterial({ color: 0x9fb8b0, transparent: true, opacity: 0.16, roughness: 0.15, metalness: 0.1, depthWrite: false }));
   m.position.y = STACK_Y0 + l * STACK_GAP - 0.04; m.visible = false; scene.add(m); plates.push(m);
@@ -810,15 +1137,12 @@ function resize() {
   const { W, H, top, bot } = viewBox();
   renderer.setSize(W, H, false); camera.aspect = W / H;
   camera.setViewOffset(W, H, 0, (bot - top) / 2, W, H);   // centre the picture in the free area
+  $("flat").style.bottom = (bot + 30) + "px";
   camera.updateProjectionMatrix();
 }
 new ResizeObserver(() => { resize(); if (cam.to && !userMoved && cam.u >= 1) { cam.from = { ...cam.to }; cam.fromT.copy(cam.to.t); cam.to.d = distFor(cam.r0); cam.from.d = cam.to.d; applyCam(1); } }).observe(stage);
 
 /* ================= layouts ================= */
-const CELL = 0.045;
-function columns(block, data, { K, cellH = CELL, w = 0.5, y0 = 0.02, s }) {   // data[sq][k] as a tower on each square
-  for (let sq = 0; sq < 64; sq++) { const [x, z] = SQ(sq), row = data[sq]; for (let k = 0; k < K; k++) block.set(sq * K + k, x, y0 + (k + 0.5) * cellH, z, w, cellH * 0.8, w, row[k], s); }
-}
 const MINI = 0.118;
 function miniPos(i, j) { const [x, z] = SQ(i); return [x + ((j % 8) - 3.5) * MINI, z + (3.5 - Math.floor(j / 8)) * MINI]; }
 function gridFull(block, M, s, { H = 0.7, y0 = 0.02, floor = 0.015, fn = null } = {}) {   // board of boards: square i holds a little board of M[i][j]
@@ -841,18 +1165,16 @@ function tickTL(dt) { tlClock += dt; const due = TL.filter(x => x.at <= tlClock 
 /* ================= chapters ================= */
 const KEY_DIV = s => `<div>cell colour</div><div class="bar"></div><div class="ends"><span>${fmt(-s, s < 10 ? 2 : 0)}</span><span>0</span><span>${sgn(s, s < 10 ? 2 : 0)}</span></div>`;
 const KEY_SHARE = `<div>share of attention</div><div class="bar" style="background:linear-gradient(90deg,#323d3a,var(--pos))"></div><div class="ends"><span>0%</span><span>100%</span></div>`;
-const S_EMB = pscale([D.embed.sum, D.embed.piece, D.embed.square]);
-const S_STACK = Array.from({ length: 9 }, (_, l) => pscale(tagAt(l)));
-let flipped = false, trackSq = G5, stackW = 0.5;
+let flipped = false;
+const KEY_SIM = `<div>square colour: how alike to g5 (white)</div><div class="bar" style="background:linear-gradient(90deg,#323d3a,var(--pos))"></div><div class="ends"><span>not alike</span><span>very alike</span></div>`, G5_RGB = lin(0xfff6df);
 const used = new Set();
 const use = b => { used.add(b); return b.clear(); };
 function plateVis(on, n = 9) { plates.forEach((p, l) => { p.visible = on && l < n; p.material.opacity = 0.16; p.material.emissive.setRGB(0, 0, 0); }); }
-function stackLevel(l) {
-  const data = tagAt(l), y0 = STACK_Y0 + l * STACK_GAP, s = S_STACK[l];
-  for (let sq = 0; sq < 64; sq++) { const [x, z] = SQ(sq), row = data[sq]; const w = sq === trackSq ? 0.8 : stackW; for (let k = 0; k < 96; k++) stack.set(l * 6144 + sq * 96 + k, x, y0 + (k + 0.5) * STACK_CELL, z, w, STACK_CELL * 0.82, w, row[k], s); }
+function slabLevel(l) {
+  const C = V.sim(l)[G5], y = STACK_Y0 + l * STACK_GAP;
+  for (let sq = 0; sq < 64; sq++) { const [x, z] = SQ(sq); if (sq === G5) slabs.rgb(l * 64 + sq, x, y + 0.03, z, 0.92, 0.05, 0.92, G5_RGB); else slabs.set(l * 64 + sq, x, y + 0.03, z, 0.92, 0.05, 0.92, Math.max(0, C[sq]), 0.8); slabs.val[l * 64 + sq] = C[sq]; }
 }
-const stackInfo = i => { const l = Math.floor(i / 6144), r = i % 6144, sq = Math.floor(r / 96); return `<b>${sqName(sq)}</b>, ${l ? "after round " + l : "start tag"}, number ${r % 96 + 1} of 96: <b>${fmt(stack.val[i], Math.abs(stack.val[i]) < 10 ? 2 : 0)}</b>`; };
-function trackOutlines() { const [x, z] = SQ(trackSq); setOutlines(Array.from({ length: 9 }, (_, l) => [x, STACK_Y0 + l * STACK_GAP - 0.01, z, 0.9, 0.02, 0.9])); }
+const slabInfo = i => { const l = Math.floor(i / 64), sq = i % 64, when = l ? "after round " + l : "the input"; return sq === G5 ? `<b>g5</b>, ${when}: the square the colours compare against` : `<b>${sqName(sq)}</b>, ${when}: alike to g5 <b>${fmt(V.sim(l)[G5][sq])}</b>`; };
 const lab = (sq, y, text, cls = "") => { const [x, z] = SQ(sq); return { text, at: [x, y, z], cls }; };
 const outlineG5 = () => { const [x, z] = SQ(G5); setOutlines([[x, 0.4, z, 0.98, 0.8, 0.98]]); };
 const gridInfo = (name, M, f = v => fmt(v)) => i => `<b>${sqName(i >> 6)}</b> → <b>${sqName(i & 63)}</b>, ${name}: <b>${f(M[i >> 6][i & 63])}</b>`;
@@ -862,10 +1184,11 @@ function topList(row, title, f) {
 }
 const TOP_Y = STACK_Y0 + 8 * STACK_GAP + 1.25;
 function wholeModel() {
-  pieceAnim.opTo = 1; stackW = 0.5;
-  use(stack); for (let l = 0; l < 9; l++) stackLevel(l);
-  stack.go(2.2, { delay: staggerBy(stack.n, i => 0.55 * Math.floor(i / 6144) / 8 + 0.1 * (i % 96) / 96) });
-  stack.info = stackInfo; plateVis(true);
+  pieceAnim.opTo = 1;
+  use(slabs); for (let l = 0; l < 9; l++) slabLevel(l);
+  slabs.go(2.2, { delay: staggerBy(slabs.n, i => 0.55 * Math.floor(i / 64) / 8 + 0.1 * (i % 64) / 64) });
+  slabs.info = slabInfo; plateVis(true);
+  const [gx, gz] = SQ(G5); setOutlines(Array.from({ length: 9 }, (_, l) => [gx, STACK_Y0 + l * STACK_GAP + 0.03, gz, 0.96, 0.07, 0.96]));
   buildArrows(D.legal.filter(m => m.p > 0.01), TOP_Y); arrowsG.visible = true;
   const [bx, bz] = SQ(E7);
   setLabels([
@@ -873,16 +1196,66 @@ function wholeModel() {
     { text: "2. Eight rounds of listen, then think", at: [4.8, STACK_Y0 + 4 * STACK_GAP + 0.5, -4.6], cls: "left" },
     { text: "3. Score every move", at: [4.8, TOP_Y - 0.6, -4.6], cls: "left" },
     { text: `4. Who's winning: White ${pct(D.value.win, 0)}`, at: [4.8, TOP_Y + 0.4, -4.6], cls: "left" },
+    { text: "input", at: [-4.6, STACK_Y0 + 0.2, 4.3], cls: "plain" },
+    { text: "round 8", at: [-4.6, STACK_Y0 + 8 * STACK_GAP + 0.2, 4.3], cls: "plain" },
+    { text: "g5", at: [gx, STACK_Y0 + 8 * STACK_GAP + 0.5, gz], cls: "plain" },
     { text: `Bxe7 ${pct(D.legal[0].p, 0)}`, at: [bx, TOP_Y + 0.6, bz] },
   ]);
 }
 
+/* ================= flat views: one list, the table, alike squares, the map ================= */
+const flatEl = $("flat"), flat = new VV.Flat(flatEl, V);
+const chosen = { embed: 18, think: G5, rounds: G5 };   // the square each chapter is looking at
+let simRound = 0;
+const pcaAnim = { r: 0, to: 0, speed: 0 };
+function flatSet(spec) {
+  flatEl.classList.toggle("on", !!spec); flat.set(spec); boardG.visible = !spec; renderer.domElement.style.visibility = spec ? "hidden" : "";
+  if (spec) { pieceAnim.opTo = 0; setLabels([]); setOutlines([]); }
+}
+const cap1 = t => t[0].toUpperCase() + t.slice(1);
+const topAlike = (sq, r, n = 3) => { const C = V.sim(r)[sq]; return [...Array(64).keys()].filter(s => s !== sq).sort((a, b) => C[b] - C[a]).slice(0, n).map(s => `${V.short(s)} <b>${C[s].toFixed(2)}</b>`).join(", "); };
+const roundBtns = (cur, set) => Array.from({ length: 9 }, (_, r) => ({ b: r ? String(r) : "Input", cls: cur === r ? "on" : "", on() { set(r); } }));
+function embStrips(parts) {
+  const sq = chosen.embed, w = V.words(sq), S = pscale([D.embed.sum, D.embed.piece, D.embed.square]);
+  const kind = V.code(sq) ? w.replace(/ on ..$/, "") : "empty square";
+  const rows = parts ? [
+    { label: "piece part", note: `the same for every ${kind}`, vals: D.embed.piece[sq], s: S },
+    { op: "+", label: "square part", note: `only ${sqName(sq)} gets this one`, vals: D.embed.square[sq], s: S },
+    { op: "+", label: "castling part", note: "the same on all 64 squares", vals: D.embed.castle, s: S },
+    { op: "+", label: "en passant part", note: "the same on all 64 squares", vals: D.embed.ep, s: S },
+    { op: "=", label: `the list for the ${w}`, vals: D.embed.sum[sq], s: S, hl: true },
+  ] : [{ label: `${cap1(w)}: 96 numbers`, vals: D.embed.sum[sq], s: S }];
+  return { type: "strips", board: { sel: sq }, groups: [{ rows }], rowH: parts ? 100 : 240 };
+}
+const S_QK = pscale([L3.q[0], L3.k[0]]), S_V = pscale(L3.v[0]);
+const qkvRows = sq => [
+  { label: "its 96 numbers (rescaled)", vals: L3.normed[sq] },
+  { op: "→", label: "what I'm looking for", vals: L3.q[0][sq], s: S_QK },
+  { op: "→", label: "what I have to offer", vals: L3.k[0][sq], s: S_QK },
+  { op: "→", label: "what I'll pass on", vals: L3.v[0][sq], s: S_V },
+];
+const PROD = L3.q[0][G5].map((v, k) => v * L3.k[0][E7][k]);
+function thinkSpec(n) {
+  const sq = chosen.think;
+  const rows = n < 3 ? [
+    { label: "its 96 numbers (rescaled)", vals: L3.mlp_normed[sq] },
+    { op: "→", label: "stretched to 208: the wide middle", vals: L3.mlp_hidden[sq] },
+    { op: "→", label: "squeezed back to 96: what it worked out", vals: L3.mlp_out[sq] },
+  ].slice(0, n + 1) : (() => { const S = pscale([L3.resid_attn[sq], L3.mlp_out[sq], L3.resid[sq]]); return [
+    { label: "before thinking", vals: L3.resid_attn[sq], s: S },
+    { op: "+", label: "what it worked out", vals: L3.mlp_out[sq], s: S },
+    { op: "=", label: "after round 3", vals: L3.resid[sq], s: S, hl: true }]; })();
+  return { type: "strips", board: { sel: sq }, groups: [{ title: `Round 3, the ${V.words(sq)}`, rows }], maxLen: 208, rowH: 120 };
+}
+const offOf = sq => { const H = L3.mlp_hidden[sq], hm = amax(H.map(Math.abs)); return Math.round(100 * H.filter(x => Math.abs(x) < 0.05 * hm).length / H.length) + "%"; };
+
 const CH = {
   overview: {
-    cap: "One position, the whole model", shape: [["9 × 64 × 96", "the start tags, then the tags after each round"]],
+    cap: "One position, the whole model", shape: [["9 slabs", "the input, then after each of the 8 rounds"]],
     shot: { t: [0, 7.6, 0], r: 9.4, az: 0.62, el: 0.24, drift: true },
+    key: () => KEY_SIM,
     steps: [{ b: "The whole trip", go: wholeModel,
-      read: () => `<div>Bottom: the real board. Middle: <b>9 glass sheets</b> of name tags, the start and after each of the 8 rounds. Top: the answer.</div><div class="d">Each sheet is 64 squares × 96 numbers = 6,144 cells, every one a real number. Hover to read one.</div>` }],
+      read: () => `<div>Bottom: the real board. Middle: <b>9 slabs</b>, the input and after each of the 8 rounds. Top: the answer.</div><div class="d">On each slab, the brighter a square, the more its 96 numbers look like g5's (white). Hover a square to read it.</div>` }],
   },
 
   input: {
@@ -900,52 +1273,34 @@ const CH = {
   },
 
   embed: {
-    cap: "Name tags: four parts added together", shape: [["64 × 96", "64 squares, 96 numbers each"]],
-    shot: { t: [0, 2.0, 0], r: 6.2, az: 0.55, el: 0.42 },
-    key: () => KEY_DIV(S_EMB),
-    steps: ["piece", "square", "castle", "ep"].map((pk, n) => ({
-      b: ["Piece part", "+ Square", "+ Castling", "+ En passant"][n],
-      go(prev) {
-        const parts = ["piece", "square", "castle", "ep"].slice(0, n + 1);
-        pieceAnim.opTo = 1; piecesTo(p => { const [x, z] = SQ(p.s); return { x, y: 96 * CELL + 0.06, z, s: 0.48 }; }, 1.0);
-        if (prev !== n - 1) { use(tag); if (n > 0) columns(tag, embSum(parts.slice(0, -1)), { K: 96, s: S_EMB }); tag.go(0.5); tag.info = i => embInfo(i, parts.slice(0, -1)); }
-        else used.add(tag);
-        const data = Array.from({ length: 64 }, (_, sq) => embRow(pk, sq));
-        use(part); columns(part, data, { K: 96, s: S_EMB, y0: 5.2 }); part.go(0.01);
-        part.info = i => `<b>${sqName(Math.floor(i / 96))}</b>, ${{ piece: "piece", square: "square", castle: "castling", ep: "en passant" }[pk]} part, number ${i % 96 + 1} of 96: <b>${fmt(part.val[i])}</b>`;
-        after(0.3, () => { columns(part, data, { K: 96, s: S_EMB }); part.go(1.0, { delay: staggerBy(part.n, i => 0.35 * ((Math.floor(i / 96) * 23) % 64) / 64) }); });
-        after(1.4, () => { part.clear().go(0.2); use(tag); columns(tag, embSum(parts), { K: 96, s: S_EMB }); tag.go(0.6); tag.info = i => embInfo(i, parts); });
-        const top = 96 * CELL + 0.9; setLabels([lab(18, top, "c3", "plain"), lab(21, top, "f3", "plain")]);
-      },
-      read: () => {
-        const v = sq => embSum(["piece", "square", "castle", "ep"].slice(0, n + 1))[sq];
-        const what = ["The piece part: one learned list per kind of piece. Both knights get the identical list.", "The square part: one learned list per square, a1 to h8.", "Castling: White can still castle kingside here, combination 1 of 16. The same list lands on all 64 squares.", "En passant: none possible, option 0 of 9. The same list lands on all 64 squares."][n];
-        return `<div>${what}</div><div class="d">c3 vs f3 knight tags, alike score: <b>${cos(v(18), v(21)).toFixed(2)}</b>${n === 3 ? ". This sum is the real input to round 1." : ""}</div>`;
-      },
-    })),
+    cap: "Each square becomes a list of 96 numbers", shape: [["96", "numbers per square"]],
+    shot: { t: [0, 0.2, 0.3], r: 5.3, az: 0.3, el: 0.74 },
+    key: () => "",
+    steps: [
+      { b: "One square", pickSq: true, go() { flatSet(embStrips(false)); }, shape: [["1 × 96", "one square's list"]],
+        read: () => `<div>The ${V.words(chosen.embed)}: its 96 numbers as bars. Up is positive, down is negative.</div><div class="d">Click another square on the small board. Hover a bar to read its value.</div>` },
+      { b: "Four parts", pickSq: true, go() { flatSet(embStrips(true)); }, shape: [["4 parts", "added number by number"]],
+        read: () => `<div>Four parts, added number by number, make the list.</div><div class="d">The c3 and f3 knights share the same piece part. Only the square part differs. Alike score of their two lists: <b>${cos(D.embed.sum[18], D.embed.sum[21]).toFixed(2)}</b>.</div>` },
+      { b: "The table", go() { flatSet({ type: "table", M: D.embed.sum }); }, shape: [["64 × 96", "64 rows, one per square, and 96 columns"]],
+        read: () => `<div>All 64 lists stacked into one table: <b>64 rows × 96 columns</b>. This table is what the model holds.</div><div class="d">Hover a row to find its square on the board.</div>` },
+      { b: "Alike squares", pickSq: true, go() { flatSet({ type: "sim", sq: chosen.embed, round: 0 }); }, shape: [["64", "alike scores, one per square"]],
+        read: () => `<div>Most alike to the ${V.short(chosen.embed)}: ${topAlike(chosen.embed, 0)}.</div><div class="d">Click another square. At the start, a list mostly says what's on the square: pieces of the same side light up, and empty squares look like each other.</div>` },
+    ],
   },
 
   scores: {
-    cap: "Round 3, listener 1: raw scores", shape: [["64 × 64", "every square scores every square"]],
+    cap: "Round 3, listener 1: look for, offer, pass on", shape: [["3 × 24", "three short lists per square"]],
     shot: { t: [0, 0.6, 0.2], r: 5.4, az: 0.42, el: 0.62 },
     steps: [
-      { b: "g5's lists", go() {
-          pieceAnim.opTo = 0.22; piecesTo(piecesHome());
-          const S = pscale([L3.q[0], L3.k[0]]); use(small);
-          for (let sq = 0; sq < 64; sq++) {
-            const [x, z] = SQ(sq);
-            for (let k = 0; k < 24; k++) {
-              if (sq === G5) small.set(sq * 64 + k, x - 0.17, 0.03 + (k + 0.5) * 0.075, z, 0.26, 0.06, 0.26, L3.q[0][sq][k], S);
-              small.set(sq * 64 + 32 + k, x + (sq === G5 ? 0.17 : 0), 0.03 + (k + 0.5) * 0.075, z, 0.26, 0.06, 0.26, L3.k[0][sq][k], S);
-            }
-          }
-          small.go(1.0, { delay: staggerBy(small.n, i => 0.4 * (i % 32) / 32) });
-          small.info = i => `<b>${sqName(i >> 6)}</b>, ${(i & 63) < 32 ? "looking-for list (query)" : "offer list (key)"}, number ${(i & 31) + 1} of 24: <b>${fmt(small.val[i])}</b>`;
-          setLabels([lab(G5, 2.25, "g5: looking for | offers"), lab(E7, 2.25, "e7 offers")]);
-          setOutlines([G5, E7].map(q => { const [x, z] = SQ(q); return [x, 0.03, z, 0.96, 0.04, 0.96]; }));
+      { b: "Three lists", key: () => "", go() { flatSet({ type: "strips", groups: [{ title: "g5, the white bishop", rows: qkvRows(G5) }, { title: "e7, the black bishop", rows: qkvRows(E7) }], maxLen: 96, rowH: 110 }); },
+        read: () => `<div>From its 96 numbers, each square makes three lists of 24: what it's looking for, what it has to offer, and what it will pass on.</div><div class="d">The model learned how to make them. Nobody writes them.</div>` },
+      { b: "Match g5 with e7", key: () => "", shape: [["24 + 24", "multiply, then add"]], go() {
+          flatSet({ type: "strips", groups: [{ title: "Does what g5 looks for match what e7 offers?", rows: [
+            { label: "g5: what I'm looking for", vals: L3.q[0][G5], s: S_QK, mark: [0, 1, 2] },
+            { op: "×", label: "e7: what I have to offer", vals: L3.k[0][E7], s: S_QK, mark: [0, 1, 2] },
+            { op: "=", label: "multiplied, number by number", vals: PROD, mark: [0, 1, 2], hl: true }] }], maxLen: 24, rowH: 120 });
         },
-        read: () => `<div>g5's looking-for list (query) and every square's offer list (key), 24 numbers each.</div><div class="d">Multiply g5's list by e7's, number by number, add up, scale by 1/√24: score <b>${fmt(L3.raw_scores[0][G5][E7])}</b></div>`,
-        key: () => KEY_DIV(pscale([L3.q[0], L3.k[0]])) },
+        read: () => `<div>${[0, 1, 2].map(k => `(${fmt(L3.q[0][G5][k])} × ${fmt(L3.k[0][E7][k])})`).join(" + ")} + … 21 more</div><div class="d">Add up all 24 products, then divide by 4.9 (the square root of 24) to keep scores a sensible size. g5's score for e7: <b>${fmt(L3.raw_scores[0][G5][E7])}</b></div>` },
       { b: "g5's 64 scores", go() {
           pieceAnim.opTo = 0.22; const S = pscale(L3.raw_scores[0]);
           use(grid); gridRow(grid, L3.raw_scores[0], G5, S); grid.go(1.0, { delay: staggerBy(4096, i => 0.3 * (i & 63) / 64) }); grid.info = gridInfo("raw score", L3.raw_scores[0]);
@@ -1000,12 +1355,12 @@ const CH = {
   },
 
   news: {
-    cap: "Round 3, listener 1: pulling in the news", shape: [["64 × 24", "one 24-number message per square"]],
+    cap: "Round 3, listener 1: passing it on", shape: [["64 × 24", "one 24-number pass-on list per square"]],
     shot: { t: [0, 1.5, 0.2], r: 5.9, az: 0.5, el: 0.48 },
     key: () => KEY_DIV(pscale(L3.v[0])),
     steps: [
-      { b: "Messages", go() { pieceAnim.opTo = 0.2; piecesTo(piecesHome()); showMessages(1); setLabels([]); },
-        read: () => `<div>Every square's message (value): 24 numbers, standing on its square.</div><div class="d">g5 will mix these, using its shares as the recipe.</div>` },
+      { b: "Pass-on lists", go() { pieceAnim.opTo = 0.2; piecesTo(piecesHome()); showMessages(1); setLabels([]); },
+        read: () => `<div>Every square's "what I'll pass on" list: 24 numbers, standing on its square.</div><div class="d">g5 will blend these, using its shares as the recipe.</div>` },
       { b: "Mix by share", go() {
           pieceAnim.opTo = 0.2; showMessages(0.45);
           const V = L3.v[0], W = L3.attn[0][G5], S = pscale(V), [gx, gz] = SQ(G5);
@@ -1018,16 +1373,16 @@ const CH = {
             flight.go(2.0, { arc: 1.4, delay: staggerBy(flight.n, i => 0.5 * rankOf[Math.floor(i / 24)] / 64) });
           });
           after(2.2, () => { flight.clear().go(0.3); used.add(side); side.clear(); for (let k = 0; k < 24; k++) side.set(k, gx, 2.6 + (k + 0.5) * 0.075, gz, 0.62, 0.06, 0.62, L3.heads_out[G5][k], S); side.go(0.5); });
-          flight.info = i => `message from <b>${sqName(Math.floor(i / 24))}</b>, mixed in at ${pct(W[Math.floor(i / 24)])}`;
+          flight.info = i => `pass-on list from <b>${sqName(Math.floor(i / 24))}</b>, mixed in at ${pct(W[Math.floor(i / 24)])}`;
           side.info = i => `g5's news from listener 1, number ${i + 1} of 24: <b>${fmt(side.val[i])}</b>`;
           setLabels([{ text: "g5's news", at: [gx, 4.7, gz] }]);
         },
-        read: () => { const W = L3.attn[0][G5], top = [...Array(64).keys()].sort((a, b) => W[b] - W[a]).slice(0, 3); return `<div>g5's news = ${top.map(j => `${pct(W[j], 0)} of ${sqName(j)}'s message`).join(" + ")} + bits of the rest.</div><div class="d">Each message flies in shrunk by its share. The column above g5 is the real result.</div>`; } },
+        read: () => { const W = L3.attn[0][G5], top = [...Array(64).keys()].sort((a, b) => W[b] - W[a]).slice(0, 3); return `<div>g5's news = ${top.map(j => `${pct(W[j], 0)} of ${sqName(j)}'s list`).join(" + ")} + bits of the rest.</div><div class="d">Each pass-on list flies in shrunk by its share. The column above g5 is the real result.</div>`; } },
     ],
   },
 
   heads: {
-    cap: "Round 3: four listeners, then add", shape: [["4 × 24 = 96", "the news is as long as the tag"]],
+    cap: "Round 3: four listeners, then add", shape: [["4 × 24 = 96", "the news is as long as g5's list"]],
     shot: { t: [1.3, 1.4, 0.3], r: 6.5, az: 0.42, el: 0.5 },
     steps: [
       { b: "4 listeners", shot: { t: [1.5, 0.6, -0.4], r: 5.0, az: 0.2, el: 0.95 }, go() {
@@ -1042,44 +1397,48 @@ const CH = {
         },
         read: () => `<div>Where each of g5's four listeners looks most in round 3:</div><table>${[0, 1, 2, 3].map(h => { const W = L3.attn[h][G5], j = argmax(W); return `<tr><td>listener ${h + 1}</td><td>${sqName(j)}</td><td>${pct(W[j], 0)}</td></tr>`; }).join("")}</table>`,
         key: () => KEY_DIV(pscale(L3.heads_out)) },
-      { b: "Add to the tag", shot: { t: [3.0, 2.1, 0], r: 5.4, az: 0.2, el: 0.3 }, go() {
-          pieceAnim.opTo = 0.35;
+      { b: "Add it on", key: () => "", go() {
           const cols = [D.layers[1].resid[G5], L3.attn_out[G5], L3.resid_attn[G5]], S = pscale(cols);
-          use(side); cols.forEach((col, c) => { for (let k = 0; k < 96; k++) side.set(c * 208 + k, 5.0 + c * 1.1, 0.05 + (k + 0.5) * 0.045, 0, 0.5, 0.036, 0.5, col[k], S); });
-          side.go(1.0); side.info = i => `g5, ${["tag before", "news, after mixing", "tag after"][Math.floor(i / 208)]}, number ${i % 208 + 1} of 96: <b>${fmt(side.val[i], 1)}</b>`;
-          setLabels([{ text: "tag before", at: [5.0, 4.6, 0], cls: "plain" }, { text: "+ news", at: [6.1, 4.6, 0], cls: "plain" }, { text: "= tag after", at: [7.2, 4.6, 0], cls: "plain" }]);
+          flatSet({ type: "strips", groups: [{ title: "g5, round 3", rows: [
+            { label: "g5's 96 numbers before round 3", vals: cols[0], s: S },
+            { op: "+", label: "news from the 4 listeners", vals: cols[1], s: S },
+            { op: "=", label: "g5's 96 numbers after listening", vals: cols[2], s: S, hl: true }] }], rowH: 140 });
         },
-        read: () => `<div>Number by number: tag before + news = tag after. Nothing is erased.</div><div class="d">g5's first number: ${fmt(D.layers[1].resid[G5][0], 1)} ${sgn(L3.attn_out[G5][0], 1).replace(/^(.)/, "$1 ")} = <b>${fmt(L3.resid_attn[G5][0], 1)}</b>. The news is ${F.newsRatio} the size of the tag.</div>`,
-        key: () => KEY_DIV(pscale([D.layers[1].resid[G5], L3.attn_out[G5], L3.resid_attn[G5]])) },
+        read: () => `<div>Number by number: old list + news = new list. Nothing is erased.</div><div class="d">g5's first number: ${fmt(D.layers[1].resid[G5][0], 1)} ${sgn(L3.attn_out[G5][0], 1).replace(/^(.)/, "$1 ")} = <b>${fmt(L3.resid_attn[G5][0], 1)}</b>. The news is ${F.newsRatio} the size of g5's list.</div>` },
     ],
   },
 
   think: {
-    cap: "Round 3: think", shape: [["64 × 96", "each square's tag, rescaled"]],
-    shot: { t: [0, 3.1, 0], r: 7.4, az: 0.55, el: 0.3 },
+    cap: "Round 3: think", shape: [["96 → 208 → 96", "stretch, then squeeze"]],
+    shot: { t: [0, 0.2, 0.3], r: 5.3, az: 0.3, el: 0.74 },
+    key: () => "",
     steps: [
-      { b: "Each tag", go() { mlpCols(L3.mlp_normed, 96, "tag, rescaled"); }, shape: [["64 × 96", "each square's tag, rescaled"]],
-        read: () => `<div>Each square's tag after listening, rescaled to a standard size.</div><div class="d">Shape: 64 squares × 96 numbers.</div>`, key: () => KEY_DIV(pscale(L3.mlp_normed)) },
-      { b: "Stretch to 208", go() { mlpCols(L3.mlp_hidden, 208, "wide middle"); }, shape: [["64 × 208", "the wide middle"]],
-        read: () => `<div>Stretched to 208 numbers per square: the wide middle.</div><div class="d">Most switch off: ${F.hiddenOff} of g5's 208 are near zero.</div>`, key: () => KEY_DIV(pscale(L3.mlp_hidden)) },
-      { b: "Squeeze to 96", go() { mlpCols(L3.mlp_out, 96, "what it worked out"); }, shape: [["64 × 96", "what each square worked out"]],
-        read: () => `<div>Squeezed back to 96: what each square worked out.</div><div class="d">Back to 64 × 96, so it can be added to the tag.</div>`, key: () => KEY_DIV(pscale(L3.mlp_out)) },
-      { b: "Add to the tag", go() { mlpCols(L3.resid, 96, "tag after round 3"); }, shape: [["64 × 96", "the tag after round 3"]],
-        read: () => `<div>Added to the tag. Round 3 is done, and the shape is the same as when it started.</div><div class="d">g5's tag is <b>${cos(L3.resid[G5], D.layers[1].resid[G5]).toFixed(2)}</b> alike to where it was before round 3.</div>`, key: () => KEY_DIV(pscale(L3.resid)) },
+      { b: "One list", pickSq: true, go() { flatSet(thinkSpec(0)); },
+        read: () => `<div>The ${V.words(chosen.think)} after listening, rescaled to a standard size.</div><div class="d">Click another square on the small board.</div>` },
+      { b: "Stretch to 208", pickSq: true, go() { flatSet(thinkSpec(1)); },
+        read: () => `<div>Stretched to 208 numbers: the wide middle.</div><div class="d">Most switch off: ${offOf(chosen.think)} of these 208 are near zero.</div>` },
+      { b: "Squeeze to 96", pickSq: true, go() { flatSet(thinkSpec(2)); },
+        read: () => `<div>Squeezed back to 96: what this square worked out.</div><div class="d">Back to 96 numbers, so it can be added on.</div>` },
+      { b: "Add it on", pickSq: true, go() { flatSet(thinkSpec(3)); },
+        read: () => `<div>Added on, number by number. Round 3 is done, and the list is still 96 numbers long.</div><div class="d">The ${V.short(chosen.think)} is <b>${cos(L3.resid[chosen.think], D.layers[1].resid[chosen.think]).toFixed(2)}</b> alike to where it was before round 3.</div>` },
     ],
   },
 
   rounds: {
-    cap: "Eight rounds, stacked", shape: [["9 × 64 × 96", "start, then after each round"]],
-    shot: { t: [0, 7.2, 0], r: 8.8, az: 0.62, el: 0.3 },
-    pick: true,
-    key: () => `<div>cell colour</div><div class="bar"></div><div class="ends"><span>negative</span><span>0</span><span>positive</span></div><div style="margin-top:4px">scaled per sheet: the numbers grow every round</div>`,
-    steps: [{ b: "Build it", go() {
-        pieceAnim.opTo = 1; piecesTo(piecesHome()); stackW = 0.34;
-        use(stack).go(0.01); plateVis(true, 0);
-        for (let l = 0; l < 9; l++) after(0.15 + l * 0.45, () => { used.add(stack); stackLevel(l); plates[l].visible = true; stack.go(0.6, { delay: staggerBy(stack.n, i => 0.4 * (i % 96) / 96) }); });
-        stack.info = stackInfo; trackOutlines(); roundLabels();
-      }, read: () => roundTable() }],
+    cap: "Eight rounds", shape: [["64 × 96", "after every round"]],
+    shot: { t: [0, 0.2, 0.3], r: 5.3, az: 0.3, el: 0.74 },
+    key: () => "",
+    extra: () => ST.step === 1 ? roundBtns(simRound, r => { simRound = r; show("rounds", 1); })
+      : ST.step === 2 ? [{ b: "Play rounds", on() { pcaAnim.r = 0; pcaAnim.to = 8; pcaAnim.speed = 0.9; } }, ...roundBtns(Math.round(pcaAnim.to), r => { pcaAnim.to = r; pcaAnim.speed = 2.5; renderPanel(); })] : [],
+    steps: [
+      { b: "How much it changed", go() { flatSet({ type: "change", sq: chosen.rounds }); }, shape: [["8", "one change per round"]],
+        read: () => { const c = V.change(chosen.rounds), big = c.map((v, i) => [v, i + 1]).sort((a, b) => b[0] - a[0]).slice(0, 2).map(x => x[1]).sort((a, b) => a - b);
+          return `<div>The ${V.short(chosen.rounds)} changes most in round ${big[0]} and round ${big[1]}. The rounds in between only polish.</div><div class="d">Alike score to the round before: ${c.map(v => (1 - v).toFixed(2)).join(", ")}</div>`; } },
+      { b: "Alike squares", pickSq: true, go() { flatSet({ type: "sim", sq: chosen.rounds, round: simRound }); }, shape: [["64", "alike scores, one per square"]],
+        read: () => `<div>Most alike to the ${V.short(chosen.rounds)}, ${VV.roundName(simRound)}: ${topAlike(chosen.rounds, simRound)}.</div><div class="d">Click a square to compare against it. Pick a round with the buttons.</div>` },
+      { b: "Map of 64 dots", go() { flatSet({ type: "pca", r: pcaAnim.r, hl: [G5, E7] }); }, shape: [["96 → 2", "each list squashed to a dot"]],
+        read: () => { const r = Math.round(pcaAnim.r); return `<div>${r ? "After round " + r : "The input"}. Close dots have similar lists.</div><div class="d">This flat picture keeps ${pct(V.pca[r].kept, 0)} of the differences between the 64 lists. The rest is lost in the squash.</div>`; } },
+    ],
   },
 
   move: {
@@ -1116,20 +1475,10 @@ const CH = {
     cap: "The value head", shape: [["64 × 96 → 96 → 32 → 1", "average, then squeeze twice"]],
     shot: { t: [0.8, 1.9, 0], r: 6.2, az: 0.4, el: 0.36 },
     steps: [
-      { b: "Final tags", go() {
-          pieceAnim.opTo = 0; const S = pscale(D.final_norm); use(tag); columns(tag, D.final_norm, { K: 96, cellH: 0.04, s: S }); tag.go(1.0);
-          tag.info = i => `<b>${sqName(Math.floor(i / 96))}</b>, final tag (rescaled), number ${i % 96 + 1} of 96: <b>${fmt(tag.val[i])}</b>`; setLabels([]);
-        },
-        read: () => `<div>The 64 tags after round 8, rescaled one last time.</div><div class="d">Shape: 64 × 96.</div>`, key: () => KEY_DIV(pscale(D.final_norm)) },
-      { b: "Average", go() {
-          pieceAnim.opTo = 0; const S = pscale(D.final_norm), P = D.value.pooled, SP = pscale(P);
-          used.add(tag); tag.clear(); for (let sq = 0; sq < 64; sq++) for (let k = 0; k < 96; k++) tag.set(sq * 96 + k, 0, 0.03 + (k + 0.5) * 0.04, 0, 0.001, 0.001, 0.001, D.final_norm[sq][k], S);
-          tag.go(1.4, { delay: staggerBy(tag.n, i => 0.4 * ((Math.floor(i / 96) * 13) % 64) / 64) });
-          use(side); for (let k = 0; k < 96; k++) side.set(k, 0, 0.03 + (k + 0.5) * 0.04, 0, 0.9, 0.032, 0.9, P[k], SP);
-          after(1.0, () => side.go(0.8)); side.info = i => `the average tag, number ${i + 1} of 96: <b>${fmt(side.val[i])}</b>`;
-          setLabels([{ text: "average of all 64 tags", at: [0, 4.3, 0], cls: "plain" }]);
-        },
-        read: () => `<div>All 64 tags averaged into one list of 96.</div><div class="d">Every square gets an equal vote.</div>`, key: () => KEY_DIV(pscale(D.value.pooled)) },
+      { b: "Final table", key: () => "", go() { flatSet({ type: "table", M: D.final_norm }); }, shape: [["64 × 96", "the table after round 8"]],
+        read: () => `<div>The 64 lists after round 8, rescaled one last time: still 64 rows × 96 columns.</div><div class="d">Hover a row to find its square.</div>` },
+      { b: "Average", key: () => "", go() { flatSet({ type: "strips", groups: [{ title: "One list for the whole board", rows: [{ label: "the average of all 64 rows", vals: D.value.pooled, hl: true }] }], rowH: 240 }); }, shape: [["96", "one list for the whole board"]],
+        read: () => `<div>All 64 lists averaged into one list of 96.</div><div class="d">Every square gets an equal vote.</div>` },
       { b: "Squeeze to 1", shot: { t: [1.6, 2.1, 0], r: 4.0, az: 0.15, el: 0.2 }, go() {
           pieceAnim.opTo = 0;
           const P = D.value.pooled, SP = pscale(P), Hd = D.value.hidden, SH = pscale(Hd); use(side);
@@ -1137,7 +1486,7 @@ const CH = {
           for (let k = 0; k < 32; k++) side.set(96 + k, 0.8, 0.03 + (k + 0.5) * 0.12, 0, 0.6, 0.1, 0.6, Hd[k], SH);
           side.set(128, 2.1, 0.4, 0, 0.6, 0.6, 0.6, D.value.logit, 1);
           side.go(1.0, { delay: staggerBy(side.n, i => i < 96 ? 0 : i < 128 ? 0.3 : 0.6) });
-          side.info = i => i < 96 ? `the average tag, number ${i + 1} of 96: <b>${fmt(side.val[i])}</b>` : i < 128 ? `squeezed to 32, number ${i - 95} of 32: <b>${fmt(side.val[i])}</b>` : `the single number: <b>${fmt(side.val[i], 3)}</b>`;
+          side.info = i => i < 96 ? `the average list, number ${i + 1} of 96: <b>${fmt(side.val[i])}</b>` : i < 128 ? `squeezed to 32, number ${i - 95} of 32: <b>${fmt(side.val[i])}</b>` : `the single number: <b>${fmt(side.val[i], 3)}</b>`;
           meterG.visible = true; meterG.position.set(3.6, 0, 0); meterFill.t = 0; meterFill.to = 0; after(1.0, () => meterFill.to = D.value.win);
           setLabels([{ text: "96", at: [-0.6, 4.2, 0], cls: "plain" }, { text: "32", at: [0.8, 4.2, 0], cls: "plain" }, { text: "1", at: [2.1, 1.0, 0], cls: "plain" }, { text: `White wins ${pct(D.value.win)}`, at: [3.6, METER_H + 0.5, 0], cls: "big" }]);
         },
@@ -1154,6 +1503,7 @@ const CH = {
   },
 
   train: {
+    key: () => KEY_SIM,
     cap: "Learning: the grade flows back down", shape: [["illustration", "the moving light is a picture, not data"]],
     shot: { t: [0, 7.2, 0], r: 9.2, az: 0.9, el: 0.2 },
     steps: [{ b: "Show the nudge", go() {
@@ -1163,17 +1513,14 @@ const CH = {
   },
 
   feynman: {
-    cap: "The whole trip, once more", shape: [["64 squares", "kept as a board the whole way up"]],
+    cap: "The whole trip, once more", shape: [["64 lists", "of 96 numbers, the whole way up"]],
+    key: () => KEY_SIM,
     shot: { t: [0, 7.6, 0], r: 9.4, az: -0.5, el: 0.24, drift: true },
-    steps: [{ b: "Whole model", go: wholeModel, read: () => `<div>Board → name tags → 8 rounds of listen and think → move scores and a win guess.</div>` }],
+    steps: [{ b: "Whole model", go: wholeModel, read: () => `<div>Board → a list of 96 numbers per square → 8 rounds of listen and think → move scores and a win guess.</div>` }],
   },
 };
 
 /* chapter helpers */
-function embRow(p, sq) { return (p === "castle" || p === "ep") ? D.embed[p] : D.embed[p][sq]; }
-const embCache = {};
-function embSum(parts) { const k = parts.join(); return embCache[k] ||= Array.from({ length: 64 }, (_, sq) => { const r = new Array(96).fill(0); for (const p of parts) { const v = embRow(p, sq); for (let i = 0; i < 96; i++) r[i] += v[i]; } return r; }); }
-function embInfo(i, parts) { return `<b>${sqName(Math.floor(i / 96))}</b>, tag so far (${parts.map(p => ({ piece: "piece", square: "square", castle: "castling", ep: "en passant" })[p]).join(" + ")}), number ${i % 96 + 1} of 96: <b>${fmt(tag.val[i])}</b>`; }
 function tokenTable() {
   const t = tokensFor(flipped); let h = `<div class="d" style="margin-bottom:3px">${flipped ? "Black's view: flipped, colours swapped" : "White to move"}. Pale = ours, tan = theirs, as the model reads them.</div><table class="tok">`;
   for (let r = 7; r >= 0; r--) { h += `<tr><td class="rk">${r + 1}</td>`; for (let f = 0; f < 8; f++) { const v = t[r * 8 + f]; h += `<td class="${v === 0 ? "e" : v <= 6 ? "o" : "t"}">${v}</td>`; } h += "</tr>"; }
@@ -1186,16 +1533,7 @@ function showMessages(w) {
   const V = L3.v[0], S = pscale(V); use(small);
   for (let sq = 0; sq < 64; sq++) { const [x, z] = SQ(sq); for (let k = 0; k < 24; k++) small.set(sq * 64 + k, x, 0.03 + (k + 0.5) * 0.075, z, 0.42 * w, 0.06, 0.42 * w, V[sq][k], S); }
   small.go(0.9, { delay: staggerBy(small.n, i => 0.4 * Math.min(1, (i & 63) / 24)) });
-  small.info = i => `<b>${sqName(i >> 6)}</b>'s message (value), number ${(i & 63) + 1} of 24: <b>${fmt(small.val[i])}</b>`;
-}
-function mlpCols(M, K, name) {
-  const cellH = 0.04, S = pscale(M);
-  pieceAnim.opTo = 1; piecesTo(p => { const [x, z] = SQ(p.s); return { x, y: K * cellH + 0.08, z, s: 0.45 }; }, 1.2);
-  used.add(tag); tag.clear();
-  for (let sq = 0; sq < 64; sq++) { const [x, z] = SQ(sq); for (let k = 0; k < 208; k++) { if (k < K) tag.set(sq * 208 + k, x, 0.02 + (k + 0.5) * cellH, z, 0.5, cellH * 0.8, 0.5, M[sq][k], S); else tag.set(sq * 208 + k, x, 0.02 + K * cellH, z, 0, 0, 0, 0, 1); } }
-  tag.go(1.2, { delay: staggerBy(tag.n, i => 0.35 * (i % 208) / 208) });
-  tag.info = i => `<b>${sqName(Math.floor(i / 208))}</b>, ${name}, number ${i % 208 + 1} of ${K}: <b>${fmt(tag.val[i])}</b>`;
-  setLabels([lab(G5, K * cellH + 0.75, "g5", "plain")]);
+  small.info = i => `<b>${sqName(i >> 6)}</b>'s pass-on list (value), number ${(i & 63) + 1} of 24: <b>${fmt(small.val[i])}</b>`;
 }
 function moveGrid(dropIllegal) {
   const S = pscale(D.logits), mask = new Set(D.legal_mask), lo = amin(D.logits), hi = amax(D.logits);
@@ -1210,7 +1548,7 @@ function moveGrid(dropIllegal) {
 }
 const PGROUPS = [
   ["mlp", "Think (MLP)", 0xeee4cc], ["attention", "Listen (attention)", 0xc9963f], ["gab_reader", "GAB reader", 0x8fb09c], ["gab_maps", "GAB maps", 0x5f8574],
-  ["embed", "Name tags", 0x9bb3c9], ["move_head", "Move head", 0xd7b98a], ["value_head", "Value head", 0xa07c5a], ["norms", "Rescaling (norms)", 0x7d8a86],
+  ["embed", "Square lists (embedding)", 0x9bb3c9], ["move_head", "Move head", 0xd7b98a], ["value_head", "Value head", 0xa07c5a], ["norms", "Rescaling (norms)", 0x7d8a86],
 ];
 function buildCubes() {
   use(cubes); let i = 0; const lbls = [], C = 0.2, P = 0.235, on = answered("params");
@@ -1232,16 +1570,6 @@ function paramTable() {
   if (!answered("params")) return `<div>${F.ptotal} learned numbers in 8 parts. Answer the question on the left to see which is which.</div>`;
   return `<table>${PGROUPS.map(([k, name, hex]) => `<tr><td><span class="sw" style="background:#${hex.toString(16).padStart(6, "0")}"></span>${name}</td><td>${big(D.params[k])}</td><td>${pct(D.params[k] / D.params_total)}</td></tr>`).join("")}</table>`;
 }
-function roundTable() {
-  const tags = Array.from({ length: 9 }, (_, l) => tagAt(l)[trackSq]), R = [1, 2, 3, 4, 5, 6, 7, 8];
-  return `<div>Tracking <b>${sqName(trackSq)}</b>. Alike score of its tag after each round:</div><table><tr><th>round</th>${R.map(l => `<th>${l}</th>`).join("")}</tr>`
-    + `<tr><td>vs the start</td>${R.map(l => `<td>${cos(tags[0], tags[l]).toFixed(2)}</td>`).join("")}</tr>`
-    + `<tr><td>vs the round before</td>${R.map(l => `<td>${cos(tags[l - 1], tags[l]).toFixed(2)}</td>`).join("")}</tr></table>`;
-}
-function roundLabels() {
-  const [x, z] = SQ(trackSq);
-  setLabels(Array.from({ length: 9 }, (_, l) => ({ text: l ? `round ${l}` : "start", at: [-4.5, STACK_Y0 + l * STACK_GAP + 0.3, 4.3], cls: "plain" })).concat([{ text: sqName(trackSq), at: [x, STACK_Y0 + 8 * STACK_GAP + 1.4, z] }]));
-}
 const pulse = { on: false, t: 0 };
 function tickPulse(dt) {
   if (!pulse.on || REDUCE) return;
@@ -1256,7 +1584,7 @@ const answered = q => !!(store.answers || {})[q];
 function show(ch, step = 0) {
   const C = CH[ch], prev = ST.ch === ch ? ST.step : null;
   ST.ch = ch; ST.step = step; tlToken++; TL = []; used.clear();
-  setOutlines([]); arrowsG.visible = false; meterG.visible = false; pulse.on = false; plateVis(false);
+  setOutlines([]); arrowsG.visible = false; meterG.visible = false; pulse.on = false; plateVis(false); flatSet(null);
   if (ch !== "input" && flipped) { flipped = false; setPieceColours(false); }
   piecesTo(piecesHome(flipped));
   const s = C.steps[step];
@@ -1278,7 +1606,7 @@ function renderPanel() {
     btn(ST.step < C.steps.length - 1 ? "Next step" : "Start over", "next", () => { userMoved = false; show(ST.ch, (ST.step + 1) % C.steps.length); });
   } else btn("Replay", "next", () => { userMoved = false; show(ST.ch, 0); });
   const ex = $("extra"); ex.innerHTML = "";
-  (C.extra ? C.extra() : []).forEach(e => { const b = document.createElement("button"); b.className = "btn"; b.textContent = e.b; b.onclick = e.on; ex.appendChild(b); });
+  (C.extra ? C.extra() : []).forEach(e => { const b = document.createElement("button"); b.className = "btn " + (e.cls || ""); b.textContent = e.b; b.onclick = e.on; ex.appendChild(b); });
   requestAnimationFrame(resize);
 }
 
@@ -1330,11 +1658,19 @@ function pick() {   // ray against axis-aligned cells, straight from the layout 
   }
   return hit;
 }
-renderer.domElement.addEventListener("click", () => {
-  if (!CH[ST.ch].pick) return;
-  const h = pick(); if (!h || h.b !== stack) return;
-  trackSq = Math.floor((h.i % 6144) / 96); trackOutlines(); roundLabels(); renderPanel();
-  used.add(stack); for (let l = 0; l < 9; l++) stackLevel(l); stack.go(0.5);
+/* flat views: hover tips, row highlight, click to pick a square */
+function flatAt(e) { const r = flatEl.getBoundingClientRect(); return flat.at(e.clientX - r.left, e.clientY - r.top); }
+flatEl.addEventListener("pointermove", e => {
+  const h = flatAt(e), tip = $("tip"), sr = stage.getBoundingClientRect();
+  if (h) { tip.innerHTML = h.tip; tip.style.display = "block"; tip.style.left = (e.clientX - sr.left) + "px"; tip.style.top = (e.clientY - sr.top) + "px"; } else tip.style.display = "none";
+  const row = h && h.row != null ? h.row : null;
+  if (flat.spec && flat.spec.type === "table" && (flat.hover ? flat.hover.row : null) !== row) { flat.hover = { row }; flat.draw(); }
+  flatEl.style.cursor = h && h.sq != null && CH[ST.ch].steps[ST.step].pickSq ? "pointer" : "default";
+});
+flatEl.addEventListener("pointerleave", () => { $("tip").style.display = "none"; if (flat.hover) { flat.hover = null; flat.draw(); } });
+flatEl.addEventListener("click", e => {
+  const h = flatAt(e), st = CH[ST.ch].steps[ST.step];
+  if (h && h.sq != null && st.pickSq) { chosen[ST.ch] = h.sq; st.go(); renderPanel(); }
 });
 
 /* ================= loop ================= */
@@ -1349,6 +1685,12 @@ function loop() {
   controls.update();
   for (const b of BLOCKS) b.tick(dt);
   tickPieces(dt); tickMeter(dt); tickPulse(dt);
+  if (pcaAnim.speed && flat.spec && flat.spec.type === "pca") {
+    const d = pcaAnim.to - pcaAnim.r, step = REDUCE ? 99 : dt * pcaAnim.speed;
+    pcaAnim.r = Math.abs(d) <= step ? pcaAnim.to : pcaAnim.r + Math.sign(d) * step;
+    flat.set({ ...flat.spec, r: pcaAnim.r });
+    if (pcaAnim.r === pcaAnim.to) { pcaAnim.speed = 0; renderPanel(); }
+  }
   renderer.render(scene, camera);
   placeLabels();
   if (mouseIn && pickDirty) {
