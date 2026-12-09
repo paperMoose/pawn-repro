@@ -204,3 +204,28 @@ How much the GAB bias changes between boards (`scripts/gab_spread.py`, spread ac
 - **A live board reader doesn't score better than none.** The fixed-recipe run has no board reader at all and ties the LayerNorm run (1.749 vs 1.745, 69.1% vs 68.9%). Both edge the baseline by about one point, inside one-seed noise. What GAB adds here is learned board geometry, the templates themselves. Tuning that geometry to each position adds nothing measurable at this size and budget.
 - **Two runs broke during training.** Double learning rate and 32 templates were both still near 2.5 training loss at step 8,000, where the baseline was at 1.79. They didn't recover by the end. That's training instability, not evidence that 32 templates are worse; it would need a lower learning rate or a second seed to say more.
 - Half the learning rate ties the baseline, so the default is not too hot.
+
+## 8. A small lookahead on top of Pawn
+
+`pawn/search.py`, scored with `scripts/eval_search.py`. No new training and no Stockfish: the move head picks the candidates and the value head judges the positions.
+
+- **Depth 1:** try Pawn's top k moves, ask the value head who's winning after each, play the best.
+- **Depth 2:** also let the opponent answer each with its top k replies, and assume it picks the reply worst for us.
+
+All 10,000 puzzles, same protocol as everywhere else (results in `runs/search_<model>.json`):
+
+| Model | Search | Puzzles | 1600-1999 | 2000-2399 | 2400+ | Time |
+|---|---|---|---|---|---|---|
+| 1M, 180M positions | none | 74.3% | 65% | 36% | 13% | 2s |
+| | depth 1, k=5 | 79.8% | 74% | 49% | 17% | 12s |
+| | depth 2, k=3 | 81.5% | 76% | 53% | 24% | 26s |
+| | depth 2, k=8 | 82.8% | 78% | 56% | 25% | 125s |
+| 3.5M, 100M positions | none | 75.2% | 67% | 38% | 13% | 3s |
+| | depth 1, k=5 | 80.3% | 73% | 50% | 19% | 18s |
+| | depth 2, k=8 | 83.6% | 79% | 59% | 24% | 237s |
+
+- **Looking one move ahead is worth more than everything else in this file.** Depth 1 adds 5.5 points to the 1M model. Making the model 3.7 times bigger added 1.
+- **The gains are on the hard puzzles,** where the answer needs a few moves of calculation. Under 1200 there was little left to gain.
+- **Wider barely helps at depth 1** (k=5 and k=10 tie): the right move is almost always in the top 5. Going deeper is what pays.
+- **The value head is good enough to search with.** It was trained as a side task, and it still picks out the better of Pawn's candidates often enough to add 8.5 points.
+- The 1M model with depth-2 search (82.8%) gets close to DeepMind's 9M searchless model (85.5%). That comparison is no longer like for like: Pawn is now searching.
