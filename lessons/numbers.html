@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Where do the numbers come from? A Pawn lesson</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --paper: #eef1ee; --paper-2: #f7f8f6; --ink: #18222e; --ink-2: #56626e; --ink-3: #8a959f; --rule: #cdd5d9;
+  --amber: #e9a100; --amber-ink: #8a5a00; --blue: #2449e0;
+  --serif: "IBM Plex Serif", Georgia, serif; --sans: "IBM Plex Sans", -apple-system, system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.55 var(--sans); }
+a { color: var(--blue); text-underline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.layout { display: grid; grid-template-columns: minmax(340px, 480px) 1fr; }
+.text { padding: 56px 40px 30vh 56px; }
+.stage { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; padding: 24px 36px 22px 12px; }
+.back { font-size: 13.5px; color: var(--ink-2); text-decoration: none; }
+h1 { font-family: var(--serif); font-weight: 500; font-size: 40px; line-height: 1.12; letter-spacing: -0.015em; margin: 18px 0 14px; }
+.lead { font-family: var(--serif); font-size: 19px; line-height: 1.6; color: var(--ink-2); margin: 0 0 12px; }
+.chapter { min-height: 84vh; padding-top: 18vh; opacity: 0.32; transition: opacity .35s; }
+.chapter.on { opacity: 1; }
+.chapter:first-of-type { padding-top: 10vh; }
+.chapter h2 { font-family: var(--serif); font-weight: 500; font-size: 26px; line-height: 1.2; margin: 0 0 14px; }
+.chapter .n { font-size: 13px; color: var(--ink-3); margin-bottom: 4px; }
+.chapter p { font-family: var(--serif); font-size: 17.5px; line-height: 1.72; margin: 0 0 14px; }
+.chapter p.small { font-family: var(--sans); font-size: 14px; color: var(--ink-2); }
+.q { font-family: var(--serif); font-size: 19px; line-height: 1.55; border-left: 3px solid var(--amber); padding: 2px 0 2px 14px; margin: 0 0 16px; }
+.formula { font-family: var(--sans); font-size: 15.5px; background: var(--paper-2); border: 1px solid var(--rule); border-radius: 8px; padding: 12px 14px; margin: 6px 0 16px; line-height: 1.8; }
+.choices { display: flex; flex-direction: column; gap: 8px; margin: 0 0 16px; }
+.choice { text-align: left; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--rule); background: var(--paper-2); font: 15px/1.4 var(--sans); color: var(--ink); cursor: pointer; }
+.choice:hover { border-color: var(--ink-2); }
+.choice.picked { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.reveal { display: none; } .reveal.shown { display: block; }
+.amb { color: var(--amber-ink); font-weight: 500; }
+textarea { width: 100%; min-height: 110px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--rule); background: var(--paper-2); font: 16px/1.5 var(--serif); color: var(--ink); resize: vertical; }
+details { border-top: 1px solid var(--rule); padding: 10px 0; font-family: var(--serif); font-size: 16.5px; }
+details summary { cursor: pointer; font-weight: 500; }
+details p { margin: 8px 0 0 !important; }
+.view { position: relative; flex: 1; min-height: 0; }
+.view canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+.tag { position: absolute; transform: translate(-50%, -100%); background: var(--ink); color: var(--paper); font: 500 12px var(--sans); padding: 3px 7px; border-radius: 5px; pointer-events: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12.5px; color: var(--ink-2); margin: 0 0 6px; min-height: 19px; }
+.legend i { display: inline-block; width: 12px; height: 12px; vertical-align: -1px; margin-right: 6px; border-radius: 2px; }
+.hud { display: grid; grid-template-columns: minmax(280px, 1fr) auto; gap: 22px; align-items: end; border-top: 1px solid var(--rule); padding-top: 14px; min-height: 140px; }
+.readout { font-size: 14.5px; line-height: 1.7; font-variant-numeric: tabular-nums; }
+.readout .lbl { color: var(--ink-2); display: inline-block; min-width: 150px; }
+.readout table { border-collapse: collapse; font-size: 14px; }
+.readout td, .readout th { padding: 1px 12px 1px 0; text-align: right; }
+.readout th { font-weight: 500; color: var(--ink-2); }
+.readout td:first-child, .readout th:first-child { text-align: left; }
+.up { color: #8a5a00; } .down { color: var(--blue); }
+.controls { display: flex; flex-direction: column; gap: 10px; align-items: flex-end; }
+.btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; max-width: 460px; }
+.btn { padding: 7px 13px; border-radius: 7px; border: 1px solid var(--rule); background: var(--paper-2); color: var(--ink); font: 500 13.5px var(--sans); cursor: pointer; }
+.btn:hover { border-color: var(--ink-2); }
+.btn.primary, .btn.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.hidden { display: none !important; }
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; }
+  .stage { position: sticky; top: 0; height: 66vh; padding: 10px; background: var(--paper); z-index: 2; border-bottom: 1px solid var(--rule); }
+  .text { padding: 24px 20px 40vh; }
+  .hud { grid-template-columns: 1fr; min-height: 0; }
+  .controls { align-items: flex-start; }
+}
+@media (prefers-reduced-motion: reduce) { .chapter { transition: none; } }
+</style>
+</head>
+<body>
+<div class="layout">
+<div class="text">
+  <a class="back" href="../">All lessons</a>
+  <h1>Where do the numbers come from?</h1>
+  <p class="lead">Nobody types the numbers into GAB's maps. Here you'll watch a table of numbers learn knight moves by itself, one real chess move at a time, and see exactly what happens to each number along the way.</p>
+
+  <section class="chapter" data-ch="blank">
+    <div class="n">1 of 8</div>
+    <h2>A table of random numbers</h2>
+    <p>Let's build the simplest possible version of a GAB map: one table with a number for every pair of squares. We'll only look at one row of it, the row for <b>g1</b>: 64 numbers, one for each square the knight on g1 might care about.</p>
+    <p>We'll use the table to guess where the knight goes next. The bigger a square's number, the more likely the table thinks the knight moves there. The bars show those guesses as percentages, and they add up to 100%.</p>
+    <p>Right now the numbers are random, so the guesses are random: a little over 1% each, give or take.</p>
+    <p class="q">If nobody is allowed to type in the right numbers, how could the bars on f3, h3 and e2 end up tall?</p>
+    <div class="choices" data-q="blank">
+      <button class="choice" data-a="a">Someone has to tell it the rules of chess</button>
+      <button class="choice" data-a="b">It sees lots of real moves and adjusts</button>
+      <button class="choice" data-a="c">No idea</button>
+    </div>
+    <div class="reveal" id="blankReveal"><p>It sees lots of real moves and adjusts. Nobody tells it the rules. Each real move nudges the numbers a tiny bit, and the next chapter shows one nudge in full.</p></div>
+  </section>
+
+  <section class="chapter" data-ch="one">
+    <div class="n">2 of 8</div>
+    <h2>One move, one nudge</h2>
+    <p>Here's one real example from your training data: <b>the knight on g1 went to f3.</b></p>
+    <p>The table guessed f3 at only about 1%. That's a bad guess, so we measure how surprised it was: <b>surprise = −log(guess)</b>, the same "surprise" that Pawn's loss is built on.</p>
+    <p>Then every number in the row moves a little:</p>
+    <div class="formula">
+      The right square (f3): <span class="up">up by step × (1 − its guess)</span><br>
+      Every other square: <span class="down">down by step × its guess</span>
+    </div>
+    <p class="q">Press <b>Apply the nudge</b> under the board. Watch the f3 bar, and the numbers in the table.</p>
+    <p>f3 jumps up. Every other square shrinks a little, and the ones the table was most wrong about shrink the most. Press it a few more times: each time f3 grows, but by less, because the table is already less wrong about it.</p>
+    <p class="q">Why does every <i>other</i> square have to go down?</p>
+    <details><summary>Think first, then open</summary><p>The guesses have to add up to 100%. For f3 to get more, the others have to give some up. The rule takes the most from the squares that were taking the most.</p></details>
+  </section>
+
+  <section class="chapter" data-ch="train">
+    <div class="n">3 of 8</div>
+    <h2>Now thousands of times</h2>
+    <p>One nudge does almost nothing. So now we feed in every knight move from your validation data, about 23,000 of them, from all over the board, twice through. Each one nudges its own row the same way.</p>
+    <p class="q">Before you press Train: which squares will end up tallest for g1? Will they all be the same height?</p>
+    <p class="small">Press <b>Train</b>. Speed it up if you get bored. Click any square on the board to watch its row instead. f3 is a good one: it's a knight's favourite square.</p>
+    <p>Watch the little chart under the board. That's the average surprise. It starts at 4.2, which is pure guessing among 64 squares, and falls as the table learns. It's the same kind of curve you watched during the overnight run.</p>
+  </section>
+
+  <section class="chapter" data-ch="why">
+    <div class="n">4 of 8</div>
+    <h2>What did it learn, exactly?</h2>
+    <p>Look at g1's row now. The knight squares stand up and everything else is flat. Two questions:</p>
+    <p class="q">The table never once saw a knight go from g1 to a8. So why did a8's number keep falling instead of staying where it started?</p>
+    <details><summary>Think first, then open</summary><p>Every g1 example that <i>wasn't</i> a8 pushed a8 down a little ("every other square: down by step × its guess"). Squares that are never the answer get pushed down by every single example. Not appearing is evidence too.</p></details>
+    <p class="q">Why is f3 so much taller than h3, when both are legal knight moves?</p>
+    <details><summary>Think first, then open</summary><p>Because Nf3 is a great move and Nh3 usually isn't. f3 was the answer far more often, so it got pushed up far more often. The table learns <b>how often</b>, not just <b>whether</b>. It learned chess taste, not just chess rules.</p></details>
+  </section>
+
+  <section class="chapter" data-ch="pieces">
+    <div class="n">5 of 8</div>
+    <h2>Same rule, different examples</h2>
+    <p>The nudge rule knows nothing about knights. Feed the same table bishop moves instead, and you get a different map.</p>
+    <p class="q">Pick a piece under the board and press Train. Before it finishes, guess the shape.</p>
+    <p>Bishops grow diagonals, rooks grow files and ranks, kings grow a ring of neighbours, and queens grow both. One rule, different data, different maps. That's the whole trick of machine learning in one sentence: <b>the rule is fixed, and the data decides what gets learned.</b></p>
+  </section>
+
+  <section class="chapter" data-ch="real">
+    <div class="n">6 of 8</div>
+    <h2>In Pawn, nobody hands GAB the answer</h2>
+    <p>Our toy table cheated a bit: it was graded directly on "where did the knight go?" Pawn's maps aren't. They sit deep inside the model, and only the <b>final move</b> gets graded.</p>
+    <p>So how does a number deep inside know which way to move? Training asks every number the same question:</p>
+    <div class="formula">"If you had been a tiny bit bigger, would the surprise at the end have gone up or down, and by how much?"</div>
+    <p>That's the gradient from the walking-downhill lesson. The surprise at the end sends <b>blame</b> backwards through every step: move scores, thinking, listening, all the way to each number in each map. The blue pulse on the right is that blame travelling back.</p>
+    <p>Then every number gets the same kind of nudge you just watched: <b>minus step size × its slope.</b> In our toy, the slope worked out to "(guess − 1) for the right square, guess for the others", which is why the rule in chapter 2 looked the way it did. In Pawn, the computer works out the slope for all 945,000 numbers at once, every step.</p>
+    <p class="small">The trick for passing blame backwards through many steps is called backpropagation. You don't write it by hand: MLX does it in one line in train.py.</p>
+  </section>
+
+  <section class="chapter" data-ch="compare">
+    <div class="n">7 of 8</div>
+    <h2>Toy table vs. the real thing</h2>
+    <p class="q">Your toy table learned knight moves from direct answers. Pawn's map 14 learned only from blame passed backwards through 8 layers. Will they look alike?</p>
+    <div class="choices" data-q="compare">
+      <button class="choice" data-a="same">Nearly identical</button>
+      <button class="choice" data-a="similar">Same idea, different details</button>
+      <button class="choice" data-a="nothing">Nothing alike</button>
+    </div>
+    <div class="reveal" id="compareReveal">
+      <p>Flip between <b>Toy table</b> and <b>Pawn's map 14</b> under the board, and click a few squares.</p>
+      <p>Same idea, different details. Both found the knight jumps. Pawn's map is more even, because it isn't predicting where the knight goes. It's saying which squares are <i>worth listening to</i>, and every knight jump is worth hearing about, good move or not.</p>
+      <p>Same rule, different question, slightly different answer. And Pawn found it without ever being told what a knight is.</p>
+    </div>
+  </section>
+
+  <section class="chapter" data-ch="feynman">
+    <div class="n">8 of 8</div>
+    <h2>Now explain it back</h2>
+    <p>Write how GAB's numbers get set, in two or three sentences, for a friend who has never heard of machine learning. No jargon.</p>
+    <textarea id="mine" placeholder="The numbers start..."></textarea>
+    <div class="btns" style="justify-content:flex-start;margin:10px 0 18px"><button class="btn primary" id="saveMine">Save, then compare</button></div>
+    <div class="reveal" id="feynReveal">
+      <p class="q" style="border-color:var(--ink-3)">The numbers start random. Every time the model sees a real position, it checks how surprised it was by the right move, and every number gets nudged a tiny bit in whichever direction would have made it less surprised. After millions of nudges, the numbers that help keep growing, and they end up shaped like how chess pieces move.</p>
+      <p>Check yourself:</p>
+      <details><summary>Who sets the numbers?</summary><p>Nobody directly. People choose the shape of the table and the nudge rule. The data decides the values.</p></details>
+      <details><summary>What decides how big one nudge is?</summary><p>The step size times how wrong the guess was. A confident wrong guess gets a big correction, and a nearly-right guess gets a small one.</p></details>
+      <details><summary>Why did a8 go down for g1 when no example ever mentioned a8?</summary><p>Every example that wasn't a8 pushed it down a little. Never being the answer is evidence too.</p></details>
+      <details><summary>What's different in real Pawn?</summary><p>The maps are never shown the answer directly. Only the final move is graded, and blame flows backwards to each number. The nudge is the same kind: minus step size times slope.</p></details>
+    </div>
+  </section>
+</div>
+
+<div class="stage">
+  <div class="legend" id="legend"></div>
+  <div class="view" id="view"></div>
+  <div class="hud">
+    <div class="readout" id="readout"></div>
+    <div class="controls">
+      <div class="btns" data-show="blank"><button class="btn" id="shuffle">New random numbers</button></div>
+      <div class="btns" data-show="one"><button class="btn primary" id="nudge">Apply the nudge</button><button class="btn" id="oneReset">Start over</button></div>
+      <canvas id="chart" width="260" height="70" data-show="train pieces" style="width:260px;height:70px"></canvas>
+      <div class="btns" data-show="pieces" id="pieceBtns"></div>
+      <div class="btns" data-show="train pieces"><button class="btn primary" id="trainBtn">Train</button><button class="btn" data-speed="1">1×</button><button class="btn on" data-speed="20">20×</button><button class="btn" data-speed="200">200×</button><button class="btn" id="trainReset">Reset</button></div>
+      <div class="btns" data-show="compare"><button class="btn on" data-cmp="toy">Toy table</button><button class="btn" data-cmp="pawn">Pawn's map 14</button></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.164.1/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.164.1/examples/jsm/" } }
+</script>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+const $ = id => document.getElementById(id);
+const FILES = "abcdefgh";
+const sqName = s => FILES[s % 8] + (Math.floor(s / 8) + 1);
+const G1 = 6, F3 = 21, H3 = 23, E2 = 12, A8 = 56;
+const STEP = 0.5;
+const GLYPH = { knight: "N", bishop: "B", rook: "R", queen: "Q", king: "K" };
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const store = JSON.parse(localStorage.getItem("numLesson") || "{}");
+const save = () => localStorage.setItem("numLesson", JSON.stringify(store));
+
+/* ---------------- the toy model: one 64x64 table ---------------- */
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function noise(seed) {
+  const r = rng(seed), T = new Float32Array(4096);
+  for (let i = 0; i < 4096; i += 2) { const u = Math.max(1e-9, r()), v = r(), m = Math.sqrt(-2 * Math.log(u)) * 0.35; T[i] = m * Math.cos(6.2832 * v); T[i + 1] = m * Math.sin(6.2832 * v); }
+  return T;
+}
+function guesses(T, from) {
+  const p = new Float32Array(64); let mx = -1e9, sum = 0;
+  for (let k = 0; k < 64; k++) mx = Math.max(mx, T[from * 64 + k]);
+  for (let k = 0; k < 64; k++) { p[k] = Math.exp(T[from * 64 + k] - mx); sum += p[k]; }
+  for (let k = 0; k < 64; k++) p[k] /= sum;
+  return p;
+}
+function nudge(T, from, to) {      // one step of training; returns the surprise before the step
+  const p = guesses(T, from);
+  for (let k = 0; k < 64; k++) T[from * 64 + k] -= STEP * (p[k] - (k === to ? 1 : 0));
+  return -Math.log(p[to]);
+}
+
+let D;
+const st = {
+  ch: null, listener: G1, piece: "knight", speed: 20, training: false, cmp: "toy", seed: 7,
+  blank: noise(7), one: noise(7), oneLast: null, oneCount: 0,
+  tables: {}, seen: {}, losses: {}, run: {}, order: {},
+};
+function table(piece) {
+  if (!st.tables[piece]) { st.tables[piece] = noise(11); st.seen[piece] = 0; st.losses[piece] = []; st.run[piece] = Math.log(64); st.order[piece] = 0; }
+  return st.tables[piece];
+}
+function trainSteps(piece, n) {
+  const T = table(piece), mv = D.pieces[piece].moves, count = mv.length / 2;
+  for (let i = 0; i < n; i++) {
+    const j = (st.order[piece] * 7919) % count; st.order[piece]++;   // walk the examples in a fixed scrambled order
+    const s = nudge(T, mv[2 * j], mv[2 * j + 1]);
+    st.run[piece] = 0.995 * st.run[piece] + 0.005 * s;
+    st.seen[piece]++;
+    if (st.seen[piece] % 100 === 0) st.losses[piece].push(st.run[piece]);
+  }
+}
+function centralFrom(piece) {
+  const mv = D.pieces[piece].moves, c = new Array(64).fill(0);
+  for (let i = 0; i < mv.length; i += 2) c[mv[i]]++;
+  let best = 27, bc = -1;
+  for (let s = 0; s < 64; s++) { const f = s % 8, r = Math.floor(s / 8); if (f >= 2 && f <= 5 && r >= 2 && r <= 5 && c[s] > bc) { bc = c[s]; best = s; } }
+  return best;
+}
+
+/* ---------------- three.js scene ---------------- */
+const view = $("view");
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+view.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
+camera.position.set(0.6, 10.5, 11.5);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.enablePan = false; controls.minDistance = 8; controls.maxDistance = 26; controls.maxPolarAngle = 1.35;
+controls.target.set(0, 0.6, 0);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x9aa7a5, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.7);
+sun.position.set(-6, 14, 8); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7 }); sun.shadow.bias = -0.0005;
+scene.add(sun);
+
+const boardG = new THREE.Group(); scene.add(boardG);
+const sqPos = s => [(s % 8) - 3.5, 3.5 - Math.floor(s / 8)];   // rank 1 nearest the camera
+const base = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.3, 8.5), new THREE.MeshStandardMaterial({ color: 0xc9d2cf, roughness: 0.9 }));
+base.position.y = -0.2; base.receiveShadow = true; boardG.add(base);
+const tiles = [], bars = [];
+const barGeo = new THREE.BoxGeometry(0.46, 1, 0.46); barGeo.translate(0, 0.5, 0);
+for (let s = 0; s < 64; s++) {
+  const [x, z] = sqPos(s), light = (s % 8 + Math.floor(s / 8)) % 2 === 1;
+  const t = new THREE.Mesh(new THREE.BoxGeometry(1, 0.1, 1), new THREE.MeshStandardMaterial({ color: light ? 0xe4e9e4 : 0xa9b7b4, roughness: 0.85 }));
+  t.position.set(x, -0.0, z); t.receiveShadow = true; t.userData.sq = s; boardG.add(t); tiles.push(t);
+  const b = new THREE.Mesh(barGeo, new THREE.MeshStandardMaterial({ color: 0xe9a100, roughness: 0.45, metalness: 0.05 }));
+  b.position.set(x, 0.05, z); b.scale.y = 0.001; b.castShadow = true; boardG.add(b); bars.push(b);
+}
+function label(text, size = 64, color = "#56626e") {
+  const c = document.createElement("canvas"); c.width = 128; c.height = 128;
+  const g = c.getContext("2d"); g.font = `500 ${size}px IBM Plex Sans, sans-serif`; g.fillStyle = color; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(text, 64, 64);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true })); return sp;
+}
+for (let i = 0; i < 8; i++) {
+  const f = label(FILES[i]); f.position.set(i - 3.5, 0, 4.75); f.scale.setScalar(0.5); boardG.add(f);
+  const r = label(String(i + 1)); r.position.set(-4.75, 0, 3.5 - i); r.scale.setScalar(0.5); boardG.add(r);
+}
+// frame around the listening square, and around the answer square in chapter 2
+function frame(color) {
+  const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color });
+  for (const [w, d, x, z] of [[1, .08, 0, -.46], [1, .08, 0, .46], [.08, 1, -.46, 0], [.08, 1, .46, 0]]) { const e = new THREE.Mesh(new THREE.BoxGeometry(w, .06, d), m); e.position.set(x, .08, z); g.add(e); }
+  boardG.add(g); return g;
+}
+const listenFrame = frame(0x18222e), answerFrame = frame(0xe9a100);
+let pieceSprite = null;
+function setPiece(piece) {
+  if (pieceSprite) boardG.remove(pieceSprite);
+  const c = document.createElement("canvas"); c.width = c.height = 256;
+  const g = c.getContext("2d"), tex = new THREE.CanvasTexture(c), im = new Image();
+  tex.colorSpace = THREE.SRGBColorSpace;
+  im.onload = () => { g.drawImage(im, 8, 8, 240, 240); tex.needsUpdate = true; };
+  im.src = `../static/pieces/w${GLYPH[piece]}.svg`;
+  pieceSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+  pieceSprite.scale.setScalar(1.05); boardG.add(pieceSprite); placeListener();
+}
+function placeListener() {
+  const [x, z] = sqPos(st.listener); listenFrame.position.set(x, 0, z);
+  if (pieceSprite) pieceSprite.position.set(x, 0.55, z);
+}
+
+// pipeline for chapter 6: blame flowing backwards
+const pipeG = new THREE.Group(); pipeG.visible = false; scene.add(pipeG);
+const STAGES = ["Map number", "Listening", "Thinking ×8", "Move scores", "Surprise"];
+const stageX = i => -6 + i * 3;
+STAGES.forEach((name, i) => {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.3, 1.9), new THREE.MeshStandardMaterial({ color: i === 0 ? 0xe9a100 : i === 4 ? 0x18222e : 0xd5dcd9, roughness: 0.6 }));
+  m.position.set(stageX(i), 0.65, 0); m.castShadow = true; pipeG.add(m);
+  const c = document.createElement("canvas"); c.width = 512; c.height = 128;
+  const g = c.getContext("2d"); g.font = "500 54px IBM Plex Sans, sans-serif"; g.fillStyle = "#18222e"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(name, 256, 64);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true })); sp.scale.set(3.2, 0.8, 1); sp.position.set(stageX(i), 2.0, 0); pipeG.add(sp);
+  if (i < 4) { const a = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.06, 0.06), new THREE.MeshStandardMaterial({ color: 0x8a959f })); a.position.set(stageX(i) + 1.5, 0.65, 0); pipeG.add(a); }
+});
+const floor = new THREE.Mesh(new THREE.BoxGeometry(15.5, 0.2, 4), new THREE.MeshStandardMaterial({ color: 0xdfe5e2 })); floor.position.y = -0.1; floor.receiveShadow = true; pipeG.add(floor);
+const fwd = new THREE.Mesh(new THREE.SphereGeometry(0.22, 24, 16), new THREE.MeshStandardMaterial({ color: 0xe9a100, emissive: 0x7a5200 }));
+const back = new THREE.Mesh(new THREE.SphereGeometry(0.26, 24, 16), new THREE.MeshStandardMaterial({ color: 0x2449e0, emissive: 0x10205a }));
+pipeG.add(fwd, back);
+
+/* ---------------- what the board shows ---------------- */
+const target = new Float32Array(64);
+let tagSqs = [];
+function currentRow() {
+  switch (st.ch) {
+    case "blank": return { p: guesses(st.blank, G1) };
+    case "one": return { p: guesses(st.one, G1) };
+    case "compare": {
+      if (st.cmp === "pawn") return { raw: D.pawn_knight_map[st.listener] };
+      const T = table("knight"); return { raw: Array.from(T.subarray(st.listener * 64, st.listener * 64 + 64)) };
+    }
+    default: return { p: guesses(table(st.ch === "pieces" ? st.piece : "knight"), st.listener) };
+  }
+}
+function retarget() {
+  const row = currentRow();
+  if (row.p) for (let k = 0; k < 64; k++) target[k] = Math.min(row.p[k], 0.6) * 7;
+  else {   // raw numbers: shift so the row averages zero, show the positive part scaled to the tallest bar
+    const r = row.raw.slice(); r[st.listener] = 0;
+    const mean = r.reduce((a, b) => a + b, 0) / 63; let mx = 1e-6;
+    for (let k = 0; k < 64; k++) { r[k] = k === st.listener ? 0 : r[k] - mean; mx = Math.max(mx, r[k]); }
+    for (let k = 0; k < 64; k++) target[k] = Math.max(0, r[k] / mx) * 3.2;
+  }
+  target[st.listener] = 0;
+  readout();
+}
+
+/* ---------------- HUD ---------------- */
+const pct = v => v >= 0.995 ? ">99%" : (v * 100).toFixed(1) + "%";
+const sgn = v => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(3);
+function readout() {
+  const R = $("readout"), lab = (a, b) => `<div><span class="lbl">${a}</span>${b}</div>`;
+  let h = "";
+  if (st.ch === "blank") {
+    const p = guesses(st.blank, G1);
+    h += lab("Row", "g1 (the knight's square)") + lab("Guess for f3", pct(p[F3])) + lab("Guess for a8", pct(p[A8])) + lab("Fair share", pct(1 / 64) + " each");
+  } else if (st.ch === "one") {
+    const T = st.one, p = guesses(T, G1), L = st.oneLast;
+    h += `<table><tr><th>Square</th><th>Number</th><th>Guess</th>${L ? "<th>Last nudge</th>" : ""}</tr>`;
+    for (const [s, nm] of [[F3, "f3 (the answer)"], [H3, "h3"], [E2, "e2"], [A8, "a8"]]) {
+      h += `<tr><td>${nm}</td><td>${T[G1 * 64 + s].toFixed(3)}</td><td>${pct(p[s])}</td>${L ? `<td class="${L.d[s] >= 0 ? "up" : "down"}">${sgn(L.d[s])}</td>` : ""}</tr>`;
+    }
+    h += `</table><div style="margin-top:6px">` + (L ? `f3: 0.5 × (1 − ${pct(L.pf3)}) = <span class="up">${sgn(L.d[F3])}</span> &nbsp; a8: 0.5 × ${pct(L.pa8)} = <span class="down">${sgn(L.d[A8])}</span><br>Surprise before that nudge: ${L.surprise.toFixed(2)} · nudges so far: ${st.oneCount}` : `Surprise right now: ${(-Math.log(p[F3])).toFixed(2)}`) + `</div>`;
+  } else if (st.ch === "real") {
+    h += lab("Forward", `<span class="amb">amber</span>: the position flows through to a move guess`) + lab("Backward", `<span style="color:var(--blue);font-weight:500">blue</span>: blame flows back to every number`);
+  } else if (st.ch === "compare") {
+    h += lab("Showing", st.cmp === "pawn" ? "Pawn's map 14 (trained overnight)" : "your toy table, knight moves") + lab("Listening", sqName(st.listener)) + lab("Bar height", "scaled to the tallest bar");
+  } else {
+    const piece = st.ch === "pieces" ? st.piece : "knight", p = guesses(table(piece), st.listener);
+    const top = [...p.keys()].sort((a, b) => p[b] - p[a]).slice(0, 3).map(s => `${sqName(s)} ${pct(p[s])}`).join(", ");
+    h += lab("Examples seen", `${st.seen[piece].toLocaleString()} ${piece} moves`) + lab("Average surprise", `${st.run[piece].toFixed(2)} <span style="color:var(--ink-3)">(guessing = 4.16)</span>`);
+    h += lab(`Top guesses from ${sqName(st.listener)}`, top);
+    if (st.ch === "why") h += lab("a8's number", table("knight")[G1 * 64 + A8].toFixed(2) + (st.listener === G1 ? "" : " (g1's row)"));
+  }
+  R.innerHTML = h;
+  chart();
+}
+function chart() {
+  const c = $("chart"), g = c.getContext("2d"), W = c.width, H = c.height;
+  g.clearRect(0, 0, W, H);
+  if (!["train", "pieces"].includes(st.ch)) return;
+  const piece = st.ch === "pieces" ? st.piece : "knight", L = st.losses[piece] || [];
+  const Y = v => 6 + (1 - (v - 1) / 3.4) * (H - 16);
+  g.strokeStyle = "#cdd5d9"; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(0, Y(4.16)); g.lineTo(W, Y(4.16)); g.stroke(); g.setLineDash([]);
+  g.fillStyle = "#8a959f"; g.font = "11px IBM Plex Sans, sans-serif"; g.fillText("pure guessing", 4, Y(4.16) - 4);
+  g.fillText("average surprise", W - 92, H - 2);
+  if (L.length < 2) return;
+  const n = Math.max(L.length, 100);
+  g.strokeStyle = "#18222e"; g.lineWidth = 2; g.beginPath();
+  L.forEach((v, i) => { const x = i / (n - 1) * W; i ? g.lineTo(x, Y(v)) : g.moveTo(x, Y(v)); }); g.stroke();
+}
+function legend() {
+  const L = $("legend");
+  if (st.ch === "real") L.innerHTML = "";
+  else if (st.ch === "compare") L.innerHTML = `<span><i style="background:#18222e"></i>Listening square (click any square)</span><span><i style="background:var(--amber)"></i>How strongly it points there</span>`;
+  else L.innerHTML = `<span><i style="background:#18222e"></i>${st.ch === "blank" || st.ch === "one" ? "The knight's square" : "Listening square (click any square)"}</span>` + (st.ch === "one" ? `<span><i style="background:var(--amber)"></i>The answer: f3</span>` : "") + `<span><i style="background:#e9a100;opacity:.8"></i>Bar = the table's guess, in %</span>`;
+}
+function tags() {
+  tagSqs = st.ch === "one" ? [[F3, () => pct(guesses(st.one, G1)[F3])]] : [];
+  const V = $("view"); V.querySelectorAll(".tag").forEach(t => t.remove());
+  for (const [s] of tagSqs) { const d = document.createElement("div"); d.className = "tag"; d.dataset.sq = s; V.appendChild(d); }
+}
+function placeTags() {
+  const V = $("view"), r = V.getBoundingClientRect();
+  for (const d of V.querySelectorAll(".tag")) {
+    const s = +d.dataset.sq, [x, z] = sqPos(s), v = new THREE.Vector3(x, bars[s].scale.y + 0.25, z).project(camera);
+    d.style.left = (v.x + 1) / 2 * r.width + "px"; d.style.top = (1 - v.y) / 2 * r.height + "px";
+    d.textContent = tagSqs.find(t => t[0] === s)[1]();
+  }
+}
+
+/* ---------------- controls ---------------- */
+$("shuffle").onclick = () => { st.seed++; st.blank = noise(st.seed); retarget(); };
+$("nudge").onclick = () => {
+  const before = Float32Array.from(st.one.subarray(G1 * 64, G1 * 64 + 64));
+  const pf3 = guesses(st.one, G1)[F3], pa8 = guesses(st.one, G1)[A8];
+  const surprise = nudge(st.one, G1, F3); st.oneCount++;
+  const d = new Float32Array(64); for (let k = 0; k < 64; k++) d[k] = st.one[G1 * 64 + k] - before[k];
+  st.oneLast = { d, surprise, pf3, pa8 }; retarget();
+};
+$("oneReset").onclick = () => { st.one = noise(7); st.oneLast = null; st.oneCount = 0; retarget(); };
+$("trainBtn").onclick = () => { st.training = !st.training; syncTrain(); };
+function syncTrain() { $("trainBtn").textContent = st.training ? "Pause" : "Train"; $("trainBtn").classList.toggle("primary", !st.training); }
+document.querySelectorAll("[data-speed]").forEach(b => b.onclick = () => { st.speed = +b.dataset.speed; document.querySelectorAll("[data-speed]").forEach(x => x.classList.toggle("on", x === b)); });
+$("trainReset").onclick = () => { const p = st.ch === "pieces" ? st.piece : "knight"; delete st.tables[p]; table(p); st.training = false; syncTrain(); retarget(); };
+document.querySelectorAll("[data-cmp]").forEach(b => b.onclick = () => { st.cmp = b.dataset.cmp; document.querySelectorAll("[data-cmp]").forEach(x => x.classList.toggle("on", x === b)); retarget(); });
+$("saveMine").onclick = () => { store.mine = $("mine").value; save(); $("feynReveal").classList.add("shown"); };
+document.querySelectorAll(".choices").forEach(group => {
+  const q = group.dataset.q;
+  const pick = a => { group.querySelectorAll(".choice").forEach(c => c.classList.toggle("picked", c.dataset.a === a)); const rv = $(q + "Reveal"); if (rv) rv.classList.add("shown"); store[q] = a; save(); };
+  group.querySelectorAll(".choice").forEach(c => c.onclick = () => pick(c.dataset.a));
+  if (store[q]) pick(store[q]);
+});
+
+// click a square (but not when dragging to turn the board)
+const ray = new THREE.Raycaster(); let down = null;
+renderer.domElement.addEventListener("pointerdown", e => { down = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener("pointerup", e => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
+  if (["blank", "one", "real", "feynman"].includes(st.ch)) return;
+  const r = renderer.domElement.getBoundingClientRect();
+  ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), camera);
+  const hit = ray.intersectObjects(tiles)[0];
+  if (hit) { st.listener = hit.object.userData.sq; placeListener(); retarget(); }
+});
+
+/* ---------------- chapters ---------------- */
+const CAM = { blank: [0.6, 10.5, 11.5], one: [1.6, 9.6, 10.8], train: [0.6, 10.5, 11.5], why: [0.6, 10.5, 11.5], pieces: [0.6, 10.5, 11.5], real: [0, 7.2, 15.5], compare: [0.6, 10.5, 11.5], feynman: [0.6, 10.5, 11.5] };
+let camFrom = null, camTo = null, camT = 1;
+function setChapter(ch) {
+  if (ch === st.ch) return;
+  st.ch = ch;
+  document.querySelectorAll(".chapter").forEach(s => s.classList.toggle("on", s.dataset.ch === ch));
+  document.querySelectorAll("[data-show]").forEach(el => el.classList.toggle("hidden", !el.dataset.show.split(" ").includes(ch)));
+  st.training = false; syncTrain();
+  boardG.visible = ch !== "real"; pipeG.visible = ch === "real";
+  answerFrame.visible = ch === "one";
+  if (ch === "one") { const [x, z] = sqPos(F3); answerFrame.position.set(x, 0, z); }
+  if (ch === "blank" || ch === "one") st.listener = G1;
+  if (ch === "train" && st.listener === G1 && st.seen.knight > 3000) st.listener = G1;
+  if (ch === "why" && st.seen.knight < 15000) trainSteps("knight", 23000 - st.seen.knight);   // skipped chapter 3: catch up
+  if (ch === "pieces") st.listener = centralFrom(st.piece);
+  if (ch === "compare") { if (st.seen.knight < 15000) trainSteps("knight", 23000 - st.seen.knight); st.listener = 27; }
+  if (ch === "why") st.listener = G1;
+  setPiece(ch === "pieces" ? st.piece : "knight");
+  placeListener(); legend(); tags(); retarget();
+  camFrom = camera.position.clone(); camTo = new THREE.Vector3(...CAM[ch]); camT = reduce ? 1 : 0;
+  if (reduce) camera.position.copy(camTo);
+}
+
+/* ---------------- loop ---------------- */
+let clock = 0;
+function resize() { const r = view.getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camera.aspect = r.width / r.height; camera.updateProjectionMatrix(); }
+new ResizeObserver(resize).observe(view);
+function frameLoop(t) {
+  requestAnimationFrame(frameLoop);
+  if (camT < 1) { camT = Math.min(1, camT + 0.03); const e = camT < 0.5 ? 2 * camT * camT : 1 - (-2 * camT + 2) ** 2 / 2; camera.position.lerpVectors(camFrom, camTo, e); }
+  controls.update();
+  if (st.training && ["train", "pieces"].includes(st.ch)) {
+    const piece = st.ch === "pieces" ? st.piece : "knight";
+    trainSteps(piece, st.speed);
+    if (st.seen[piece] >= D.pieces[piece].count * 2) { st.training = false; syncTrain(); }
+    retarget();
+  }
+  for (let k = 0; k < 64; k++) { const y = bars[k].scale.y, d = target[k] - y; bars[k].scale.y = Math.max(0.001, reduce ? target[k] : y + d * 0.18); bars[k].visible = bars[k].scale.y > 0.012; }
+  if (pipeG.visible) {
+    clock = (t / 1000) % 4;
+    const u = clock < 2 ? clock / 2 : 1, v = clock < 2 ? 0 : (clock - 2) / 2;
+    fwd.visible = clock < 2.1; back.visible = clock >= 2;
+    fwd.position.set(stageX(0) + u * 12, 1.65 + Math.sin(u * Math.PI) * 0.6, 0);
+    back.position.set(stageX(4) - v * 12, 1.65 + Math.sin(v * Math.PI) * 0.6, 0);
+  }
+  placeTags();
+  renderer.render(scene, camera);
+}
+
+/* ---------------- start ---------------- */
+fetch("../lesson-data/numbers.json").then(r => r.json()).then(d => {
+  D = d;
+  for (const p of Object.keys(D.pieces)) table(p);
+  const P = $("pieceBtns");
+  for (const p of Object.keys(D.pieces)) {
+    const b = document.createElement("button"); b.className = "btn" + (p === st.piece ? " on" : ""); b.textContent = p[0].toUpperCase() + p.slice(1);
+    b.onclick = () => { st.piece = p; [...P.children].forEach(x => x.classList.toggle("on", x === b)); st.listener = centralFrom(p); setPiece(p); retarget(); };
+    P.appendChild(b);
+  }
+  st.piece = "bishop"; P.children[1].classList.add("on"); P.children[0].classList.remove("on");
+  if (store.mine) $("mine").value = store.mine;
+  const obs = new IntersectionObserver(entries => {
+    const vis = entries.filter(e => e.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+    if (vis) setChapter(vis.target.dataset.ch);
+  }, { rootMargin: "-35% 0px -45% 0px", threshold: [0, 0.25, 0.5] });
+  document.querySelectorAll(".chapter").forEach(s => obs.observe(s));
+  resize(); setChapter("blank");
+  requestAnimationFrame(frameLoop);
+});
+</script>
+</body>
+</html>

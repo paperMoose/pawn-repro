@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Who should a square listen to? A Pawn lesson</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --paper: #eef1ee; --paper-2: #f7f8f6; --ink: #18222e; --ink-2: #56626e; --ink-3: #8a959f; --rule: #cdd5d9;
+  --amber: #e9a100; --amber-ink: #8a5a00; --blue: #2449e0; --red: #d6453f;
+  --serif: "IBM Plex Serif", Georgia, serif; --sans: "IBM Plex Sans", -apple-system, system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.55 var(--sans); }
+a { color: var(--blue); text-underline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.layout { display: grid; grid-template-columns: minmax(340px, 480px) 1fr; }
+.text { padding: 56px 40px 30vh 56px; }
+.stage { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; padding: 28px 36px 24px 12px; }
+.back { font-size: 13.5px; color: var(--ink-2); text-decoration: none; }
+h1 { font-family: var(--serif); font-weight: 500; font-size: 40px; line-height: 1.12; letter-spacing: -0.015em; margin: 18px 0 14px; }
+.lead { font-family: var(--serif); font-size: 19px; line-height: 1.6; color: var(--ink-2); margin: 0 0 12px; }
+.chapter { min-height: 82vh; padding-top: 18vh; opacity: 0.32; transition: opacity .35s; }
+.chapter.on { opacity: 1; }
+.chapter:first-of-type { padding-top: 10vh; }
+.chapter h2 { font-family: var(--serif); font-weight: 500; font-size: 26px; line-height: 1.2; margin: 0 0 14px; }
+.chapter .n { font-size: 13px; color: var(--ink-3); margin-bottom: 4px; }
+.chapter p { font-family: var(--serif); font-size: 17.5px; line-height: 1.72; margin: 0 0 14px; }
+.chapter p.small { font-family: var(--sans); font-size: 14px; color: var(--ink-2); }
+.q { font-family: var(--serif); font-size: 19px; line-height: 1.55; border-left: 3px solid var(--amber); padding: 2px 0 2px 14px; margin: 0 0 16px; }
+.choices { display: flex; flex-direction: column; gap: 8px; margin: 0 0 16px; }
+.choice { text-align: left; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--rule); background: var(--paper-2); font: 15px/1.4 var(--sans); color: var(--ink); cursor: pointer; }
+.choice:hover { border-color: var(--ink-2); }
+.choice.picked { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.reveal { display: none; }
+.reveal.shown { display: block; }
+.amb { color: var(--amber-ink); font-weight: 500; }
+.blu { color: var(--blue); font-weight: 500; }
+table.res { border-collapse: collapse; font: 14px var(--sans); margin: 4px 0 16px; width: 100%; font-variant-numeric: tabular-nums; }
+table.res th, table.res td { padding: 6px 8px; border-bottom: 1px solid var(--rule); text-align: right; }
+table.res th:first-child, table.res td:first-child { text-align: left; }
+table.res th { font-weight: 500; color: var(--ink-2); }
+textarea { width: 100%; min-height: 110px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--rule); background: var(--paper-2); font: 16px/1.5 var(--serif); color: var(--ink); resize: vertical; }
+details { border-top: 1px solid var(--rule); padding: 10px 0; font-family: var(--serif); font-size: 16.5px; }
+details summary { cursor: pointer; font-weight: 500; }
+details p { margin: 8px 0 0 !important; }
+canvas { width: 100%; flex: 1; min-height: 0; display: block; cursor: grab; touch-action: none; }
+canvas:active { cursor: grabbing; }
+.legend { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12.5px; color: var(--ink-2); margin: 0 0 6px; min-height: 19px; }
+.legend i { display: inline-block; width: 12px; height: 12px; vertical-align: -1px; margin-right: 6px; border-radius: 2px; }
+.hud { display: grid; grid-template-columns: minmax(270px, 1fr) auto; gap: 22px; align-items: end; border-top: 1px solid var(--rule); padding-top: 14px; min-height: 150px; }
+.readout { font-size: 14.5px; line-height: 1.7; font-variant-numeric: tabular-nums; }
+.readout .lbl { color: var(--ink-2); display: inline-block; min-width: 128px; }
+.readout div { white-space: nowrap; }
+.controls { display: flex; flex-direction: column; gap: 10px; align-items: flex-end; }
+.btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; max-width: 440px; }
+.btn { padding: 7px 13px; border-radius: 7px; border: 1px solid var(--rule); background: var(--paper-2); color: var(--ink); font: 500 13.5px var(--sans); cursor: pointer; }
+.btn:hover { border-color: var(--ink-2); }
+.btn.primary, .btn.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.tgrid { display: grid; grid-template-columns: repeat(8, 34px); gap: 5px; }
+.tgrid .btn { padding: 5px 0; text-align: center; }
+.mixbars { display: flex; align-items: center; gap: 4px; height: 92px; position: relative; padding: 0 2px; }
+.mixbars::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--rule); }
+.mb { width: 15px; height: 100%; position: relative; cursor: default; }
+.mb.drag { cursor: ns-resize; }
+.mb span { position: absolute; left: 1px; right: 1px; border-radius: 3px; transition: top .35s, height .35s; }
+.mb.pos span { background: var(--amber); }
+.mb.neg span { background: var(--blue); }
+.mixcap { font-size: 12px; color: var(--ink-3); text-align: right; }
+.tip { position: fixed; pointer-events: none; background: var(--ink); color: var(--paper); font-size: 12.5px; padding: 5px 8px; border-radius: 5px; display: none; z-index: 9; white-space: nowrap; }
+.hidden { display: none !important; }
+svg.chart text { font: 11.5px var(--sans); fill: var(--ink-2); }
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; }
+  .stage { position: sticky; top: 0; height: 66vh; padding: 10px; background: var(--paper); z-index: 2; border-bottom: 1px solid var(--rule); }
+  .text { padding: 24px 20px 40vh; }
+  .hud { grid-template-columns: 1fr; min-height: 0; }
+  .controls { align-items: flex-start; }
+}
+@media (prefers-reduced-motion: reduce) { .chapter, .mb span { transition: none; } }
+</style>
+</head>
+<body>
+<div class="layout">
+<div class="text">
+  <a class="back" href="../">All lessons</a>
+  <h1>Who should a square listen to?</h1>
+  <p class="lead">GAB, the geometry trick inside Pawn, in nine questions. Answer each one before reading on. The board on the right uses the real weights from your two models.</p>
+
+  <section class="chapter" data-ch="who">
+    <div class="n">1 of 9</div>
+    <h2>Squares listen to each other</h2>
+    <p>Inside Pawn, each of the 64 squares is a little worker. In every layer, each worker asks the others what they know, and it can't listen to all 63 equally. It has to pick.</p>
+    <p class="q">The knight on g1 is listening. Which squares matter most to it? Click them on the board, then press Check.</p>
+    <div class="reveal" id="whoReveal">
+      <p>The squares that matter most are the three it can jump to: <b>e2, f3 and h3</b>. Those bars are now standing up.</p>
+      <p>You knew that instantly because you know how a knight moves. Pawn starts out knowing nothing. To it, g1 and f3 are just square 6 and square 21. It has to learn from data which of the 4,096 square pairs are related.</p>
+    </div>
+  </section>
+
+  <section class="chapter" data-ch="maps">
+    <div class="n">2 of 9</div>
+    <h2>What if we gave it maps?</h2>
+    <p>GAB's idea: give the model a set of <b>16 maps</b>. Each map says, for every square, which other squares it should listen to more (<span class="amb">amber bars</span>) or less (<span class="blu">blue tiles</span>).</p>
+    <p>Nobody drew these maps. They start as random noise, and training shapes them along with everything else.</p>
+    <p class="q">Flip through the 16 maps under the board. Can you find one that looks like diagonals? One that looks like knight moves?</p>
+    <p class="small">Click any square to listen from there instead. Drag the board to turn it.</p>
+    <p class="small">When you've looked, press <b>Name them</b> to see what each map matches best.</p>
+    <div class="reveal" id="mapsReveal">
+      <p>Your model taught itself chess geometry. Map 14 lines up with knight jumps, maps 2, 4, 12 and 13 with diagonals, map 3 with files, and maps 9 and 11 with neighbouring squares.</p>
+      <p>Several maps actually came out upside down. The knight map really says "listen <i>less</i> to knight squares". That's fine, because a recipe can use a map with a minus sign, which flips it. So here every map is shown with its pattern pointing up.</p>
+    </div>
+  </section>
+
+  <section class="chapter" data-ch="mix">
+    <div class="n">3 of 9</div>
+    <h2>Mixing maps</h2>
+    <p>One map is rarely the whole story. A bishop wants diagonals, a rook wants files and ranks, and a king cares about its neighbours.</p>
+    <p>So each layer <b>blends</b> the 16 maps. The 16 bars under the board are the recipe: how much of each map to add (amber) or subtract (blue). The board shows the result.</p>
+    <p class="q">Drag the bars. Can you build a map for a rook: files and ranks up, everything else flat?</p>
+    <p>Each layer actually has 4 of these recipes, one per <b>head</b>, so it can listen in 4 different ways at once. 8 layers × 4 heads = 32 recipes.</p>
+    <p class="small">Press <b>Your model's recipe</b> to see a real one.</p>
+  </section>
+
+  <section class="chapter" data-ch="reader">
+    <div class="n">4 of 9</div>
+    <h2>The board reader</h2>
+    <p class="q">Should the recipe be the same for every position? Or should a quiet king-and-pawn ending use different maps from a crowded middlegame?</p>
+    <div class="choices" data-q="reader">
+      <button class="choice" data-a="same">Same recipe every time is fine</button>
+      <button class="choice" data-a="depends">It should depend on the position</button>
+    </div>
+    <div class="reveal" id="readerReveal">
+      <p>GAB's designer bet on "it should depend." So each layer has a tiny network, the <b>board reader</b>. It glances at the whole board, squeezes it into 32 numbers, and writes a fresh recipe for that position.</p>
+      <p>This is your <b>2M model</b>, where the board reader is still working. Switch between the four positions under the board and watch the recipe bars and the bars on the board change.</p>
+      <p class="small">Same layer, same head, same listening square. Only the position changes.</p>
+    </div>
+  </section>
+
+  <section class="chapter" data-ch="collapse">
+    <div class="n">5 of 9</div>
+    <h2>Same test, the big model</h2>
+    <p>Now the <b>180M model</b>, the one you trained overnight. Same layer, same head, same four positions.</p>
+    <p class="q">Switch positions again. What's different from the 2M model?</p>
+    <div class="reveal shown">
+      <p>The recipe barely moves. Check the "vs. average board" line: in the 2M model these four positions got recipes 32% to 123% different from the average. Here it's 0% to 1%. Whatever the position, the layer uses the same blend of maps. The board reader is still there, but it has stopped writing different recipes.</p>
+      <p>Under the hood, its 32 hidden units have almost all switched off for good: one unit still flickers per layer, and none in layer 1. In the 2M model, between 6 and 28 were alive per layer.</p>
+    </div>
+  </section>
+
+  <section class="chapter" data-ch="freeze">
+    <div class="n">6 of 9</div>
+    <h2>Does it matter?</h2>
+    <p>A dead part isn't necessarily a problem. Maybe the model works around it. Here's the test: take each recipe's average over 16,000 positions and lock it in. The maps stay. The board reading is gone.</p>
+    <p class="q">The 180M model solves 74.32% of puzzles. With the recipes locked, it solves…</p>
+    <div class="choices" data-q="freeze">
+      <button class="choice" data-a="big">A lot fewer, 10+ points down</button>
+      <button class="choice" data-a="small">A few fewer, 1 to 5 points down</button>
+      <button class="choice" data-a="none">About the same</button>
+    </div>
+    <div class="reveal" id="freezeReveal">
+      <table class="res" id="freezeTable"></table>
+      <p>At 180M, locking the recipes changes nothing you can measure. 33 puzzles flipped to solved and 35 flipped to failed, out of 10,000. That's coin-flip noise.</p>
+      <p>At 2M, it costs 0.7 points, which is small but real. The board reader was doing a little work early on, then trained itself away.</p>
+    </div>
+  </section>
+
+  <section class="chapter" data-ch="off">
+    <div class="n">7 of 9</div>
+    <h2>So is GAB useless?</h2>
+    <p class="q">If the board reading does nothing, what happens if we delete GAB completely, maps and all?</p>
+    <div class="choices" data-q="off">
+      <button class="choice" data-a="same">Still about 74%</button>
+      <button class="choice" data-a="some">Drops some, maybe to 60%</button>
+      <button class="choice" data-a="wreck">Falls apart</button>
+    </div>
+    <div class="reveal" id="offReveal">
+      <table class="res" id="offTable"></table>
+      <p>It falls apart: 1.7%. The maps carry the model. Everything else learned to rely on "listen along diagonals, listen to knight jumps" being there.</p>
+      <p>So GAB has two parts, and the experiment pulls them apart. <b>The maps are essential. The board reader isn't</b>, at least in the fully trained model.</p>
+      <p class="small">One caution: deleting a part from a trained model isn't the same as training without it. A model trained without GAB from the start learns to cope; this one never had to.</p>
+    </div>
+  </section>
+
+  <section class="chapter" data-ch="why">
+    <div class="n">8 of 9</div>
+    <h2>Why did the board reader die?</h2>
+    <p>The board reader's units use a switch called SiLU. When its input is positive, the signal passes. When it's very negative, the output is zero and, crucially, so is the gradient. No gradient means no nudge, so a unit that falls far enough below zero can never climb back.</p>
+    <div id="timeline"></div>
+    <p>Most of the dying happened before 30M positions. Layer 8 held on longest and went in the final cooldown.</p>
+    <p class="q">Here's a suspect: <b>Muon</b>, the optimizer. Its steps stay a decent size even when the gradient is tiny, so it might shove units below zero. How would you test that?</p>
+    <details><summary>One way</summary><p>Change one thing: train again with the board reader's weights on AdamW instead of Muon, same data, same seed. If the units stay alive, Muon was the cause. That's experiment 2, which is running right now.</p></details>
+    <div class="choices" data-q="muon" style="margin-top:14px">
+      <button class="choice" data-a="alive">My bet: with AdamW the board reader stays alive</button>
+      <button class="choice" data-a="dies">My bet: it dies anyway, Muon isn't the cause</button>
+    </div>
+    <div class="reveal" id="muonReveal">
+      <table class="res"><tr><th>20M positions</th><th>Units alive</th><th>Puzzles</th><th>Recipe locked</th></tr>
+        <tr><td>Muon</td><td>14 of 256</td><td>67.98%</td><td>67.95%</td></tr>
+        <tr><td>AdamW</td><td>204 of 256</td><td>67.90%</td><td>67.00%</td></tr></table>
+      <p><b>Muon was the cause.</b> With AdamW the board reader stays alive, and the model leans on it: locking the recipe now costs 0.9 points.</p>
+      <p>But look at the puzzles column. Both models score the same. The Muon model lost its board reader and made up for it somewhere else. So a working board reader is used, but it doesn't make the model better. The fixed maps were doing the important work all along.</p>
+    </div>
+  </section>
+
+  <section class="chapter" data-ch="feynman">
+    <div class="n">9 of 9</div>
+    <h2>Now explain it back</h2>
+    <p>The test of understanding is saying it simply. Write two or three sentences, as if to a friend who plays chess but has never heard of transformers.</p>
+    <textarea id="mine" placeholder="GAB is..."></textarea>
+    <div class="btns" style="justify-content:flex-start;margin:10px 0 18px"><button class="btn primary" id="saveMine">Save, then compare</button></div>
+    <div class="reveal" id="feynReveal">
+      <p class="q" style="border-color:var(--ink-3)">Each square in Pawn decides which other squares to listen to. GAB gives it 16 learned maps of chess geometry (diagonals, files, knight jumps) plus a small reader that blends them differently for each position. In the fully trained model the maps are essential, but the reader went dead and a fixed blend works just as well.</p>
+      <p>Check yourself:</p>
+      <details><summary>Why can't a dead unit come back?</summary><p>It's far below zero, where SiLU's output and its slope are both almost zero. Training moves a weight by its slope, so a flat slope means no movement.</p></details>
+      <details><summary>Why lock the recipe to its average instead of setting it to zero?</summary><p>Zero would also remove the maps, and we wanted to remove only one thing, the board reading. Changing one thing at a time is what makes an ablation readable.</p></details>
+      <details><summary>The score didn't change. Does that prove the board reader is useless?</summary><p>For this trained model on this test, yes. It doesn't prove the idea is bad: a board reader that stayed alive might help. That's what experiment 2 is checking.</p></details>
+    </div>
+  </section>
+</div>
+
+<div class="stage">
+  <div class="legend" id="legend"></div>
+  <canvas id="c" aria-label="3D chessboard showing which squares the listening square pays attention to"></canvas>
+  <div class="hud">
+    <div class="readout" id="readout"></div>
+    <div class="controls">
+      <div class="btns" data-show="who"><button class="btn primary" id="checkBtn">Check</button><button class="btn" id="clearBtn">Clear</button></div>
+      <div class="tgrid" id="tgrid" data-show="maps"></div>
+      <div class="btns" data-show="maps"><button class="btn" id="nameBtn">Name them</button></div>
+      <div data-show="mix reader collapse freeze why feynman"><div class="mixbars" id="mixbars"></div><div class="mixcap" id="mixcap"></div></div>
+      <div class="btns" data-show="mix"><button class="btn" id="realMix">Your model's recipe</button><button class="btn" id="zeroMix">Clear</button></div>
+      <div class="btns" id="posBtns" data-show="reader collapse freeze why feynman"></div>
+    </div>
+  </div>
+</div>
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const FILES = "abcdefgh";
+const sqName = s => FILES[s % 8] + (Math.floor(s / 8) + 1);
+const PIECE_IMG = {};
+for (const c of "KQRBNP") for (const [k, col] of [[c, "w"], [c.toLowerCase(), "b"]]) {
+  const im = new Image(); im.src = `../static/pieces/${col}${c}.svg`; im.onload = () => draw(); PIECE_IMG[k] = im;
+}
+const NAME = { "same file": "files", "same rank": "ranks", "diagonal": "diagonals", "knight jump": "knight jumps", "next door": "neighbours", "same square": "itself" };
+function parseFen(fen) {
+  const b = Array(64).fill(null); let r = 7, f = 0;
+  for (const c of fen.split(" ")[0]) {
+    if (c === "/") { r--; f = 0; } else if (/\d/.test(c)) f += +c; else { b[r * 8 + f] = c; f++; }
+  }
+  return b;
+}
+const store = JSON.parse(localStorage.getItem("gabLesson") || "{}");
+const save = () => localStorage.setItem("gabLesson", JSON.stringify(store));
+
+let D, SL, SH;
+const st = {
+  ch: null, yaw: -0.08, pitch: 0.9, zoom: 1, listener: 6, model: "180m", pos: "start", tpl: 2,
+  guesses: new Set(), checked: false, userMix: Array(16).fill(0), useReal: false, named: false,
+  h: new Float32Array(64), th: new Float32Array(64),
+};
+
+/* ---------------- what the board shows ---------------- */
+function recipe() {
+  const m = D.models[st.model];
+  switch (st.ch) {
+    case "maps": { const sg = D.models["180m"].labels[st.tpl].corr < 0 ? -1 : 1; return Array.from({ length: 16 }, (_, i) => i === st.tpl ? sg : 0); }
+    case "mix": return st.useReal ? D.models["180m"].mean_mix[SL][SH] : st.userMix;
+    case "off": return null;
+    case "who": return null;
+    default: return m.mix[st.pos][SL][SH];
+  }
+}
+function rowFor(w, model, L) {
+  const T = D.models[model].templates, r = new Float32Array(64);
+  for (let t = 0; t < 16; t++) if (w[t]) { const row = T[t][L]; for (let k = 0; k < 64; k++) r[k] += w[t] * row[k]; }
+  let mean = 0; for (let k = 0; k < 64; k++) if (k !== L) mean += r[k];
+  mean /= 63; for (let k = 0; k < 64; k++) r[k] = k === L ? 0 : r[k] - mean; // softmax ignores a constant shift
+  return r;
+}
+function scaleFor(w) {
+  if (["reader", "collapse", "freeze", "why", "feynman"].includes(st.ch)) {
+    let mx = 1e-6;
+    for (const p in D.positions) for (const v of rowFor(D.models[st.model].mix[p][SL][SH], st.model, st.listener)) mx = Math.max(mx, Math.abs(v));
+    return mx;
+  }
+  let mx = 1e-6; for (const v of rowFor(w, st.model, st.listener)) mx = Math.max(mx, Math.abs(v));
+  return mx;
+}
+function retarget() {
+  if (st.ch === "who") {
+    st.th.fill(0);
+    if (st.checked) for (const s of knightTargets(st.listener)) st.th[s] = 1.3;
+  } else {
+    const w = recipe();
+    if (!w) st.th.fill(0);
+    else { const r = rowFor(w, st.model, st.listener), sc = scaleFor(w); for (let k = 0; k < 64; k++) st.th[k] = r[k] / sc * 1.7; }
+  }
+  kick(); readout(); bars();
+}
+function knightTargets(s) {
+  const f = s % 8, r = Math.floor(s / 8), out = [];
+  for (const [a, b] of [[1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]]) {
+    const nf = f + a, nr = r + b; if (nf >= 0 && nf < 8 && nr >= 0 && nr < 8) out.push(nr * 8 + nf);
+  }
+  return out;
+}
+const pieces = () => parseFen(D.positions[["who", "maps", "mix"].includes(st.ch) ? "start" : st.pos].fen);
+
+/* ---------------- canvas + camera ---------------- */
+const cv = $("c"), ctx = cv.getContext("2d");
+let W, H;
+function resize() {
+  const DPR = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  W = r.width; H = r.height; cv.width = W * DPR; cv.height = H * DPR; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); draw();
+}
+function proj(x, y, z) {
+  const c = Math.cos(st.yaw), s = Math.sin(st.yaw);
+  const xr = x * c - y * s, yr = x * s + y * c;
+  const cp = Math.cos(st.pitch), sp = Math.sin(st.pitch);
+  const depth = yr * cp - z * sp, up = yr * sp + z * cp;
+  const k = 18 / (18 + depth), sc = Math.min(W, H * 1.15) / 11.6 * st.zoom;
+  return [W / 2 + xr * sc * k, H * 0.53 - up * sc * k, depth, k * sc];
+}
+const sqXY = s => [(s % 8) - 3.5, Math.floor(s / 8) - 3.5];
+function poly(pts, fill, stroke) {
+  ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (const p of pts.slice(1)) ctx.lineTo(p[0], p[1]); ctx.closePath();
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke[0]; ctx.lineWidth = stroke[1]; ctx.stroke(); }
+}
+const mixc = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+const rgb = c => `rgb(${c[0]},${c[1]},${c[2]})`;
+const LIGHT = [226, 231, 226], DARK = [184, 196, 193], BLUE = [36, 73, 224], AMB = [233, 161, 0];
+
+function draw() {
+  if (!W || !D) return;
+  ctx.clearRect(0, 0, W, H);
+  const bd = pieces();
+  // board edge
+  const E = 4.18, edge = [[-E, -E], [E, -E], [E, E], [-E, E]].map(([x, y]) => proj(x, y, 0));
+  poly(edge, "#d5dcd8", ["#b5c0c0", 1]);
+  const order = [...Array(64).keys()].map(s => { const [x, y] = sqXY(s); return [s, proj(x, y, 0)[2]]; }).sort((a, b) => b[1] - a[1]);
+  // tiles first (flat), then pieces and bars from far to near
+  for (const [s] of order) {
+    const [x, y] = sqXY(s), h = st.h[s];
+    let base = (s % 8 + Math.floor(s / 8)) % 2 ? LIGHT : DARK;
+    if (h < 0) base = mixc(base, BLUE, Math.min(0.85, -h / 1.7 * 0.9));
+    poly([[x - .5, y - .5], [x + .5, y - .5], [x + .5, y + .5], [x - .5, y + .5]].map(p => proj(p[0], p[1], 0)), rgb(base));
+    if (st.ch === "who" && st.guesses.has(s)) {
+      const c = proj(x, y, 0); ctx.beginPath(); ctx.ellipse(c[0], c[1], c[3] * 0.3, c[3] * 0.3 * Math.cos(st.pitch), 0, 0, 7);
+      ctx.strokeStyle = "#8a5a00"; ctx.lineWidth = 2.5; ctx.stroke();
+    }
+  }
+  // listener ring
+  { const [x, y] = sqXY(st.listener), q = .47;
+    poly([[x - q, y - q], [x + q, y - q], [x + q, y + q], [x - q, y + q]].map(p => proj(p[0], p[1], 0)), null, ["#18222e", 3]); }
+  for (const [s] of order) {
+    const [x, y] = sqXY(s), h = st.h[s], p = bd[s];
+    if (p) {
+      const c = proj(x, y, 0), img = PIECE_IMG[p], z = c[3] * 0.92;
+      if (img.complete && img.naturalWidth) ctx.drawImage(img, c[0] - z / 2, c[1] - z * 0.78, z, z);
+    }
+    if (h > 0.1) {
+      const q = 0.2, z = h;
+      const corners = [[x - q, y - q], [x + q, y - q], [x + q, y + q], [x - q, y + q]];
+      const bot = corners.map(p => proj(p[0], p[1], 0)), top = corners.map(p => proj(p[0], p[1], z));
+      const faces = [0, 1, 2, 3].map(i => ({ pts: [bot[i], bot[(i + 1) % 4], top[(i + 1) % 4], top[i]], d: (bot[i][2] + bot[(i + 1) % 4][2]) / 2, i }));
+      faces.sort((a, b) => b.d - a.d);
+      const t = Math.min(1, h / 1.7);
+      ctx.globalAlpha = 0.88;
+      for (const f of faces) poly(f.pts, rgb(mixc([196, 140, 20], [150, 100, 0], f.i % 2 ? 0.2 : 0.55)), ["rgba(255,255,255,.35)", 0.6]);
+      poly(top, rgb(mixc([246, 205, 110], AMB, t)), ["rgba(255,255,255,.6)", 0.8]);
+      ctx.globalAlpha = 1;
+    }
+  }
+  // file and rank letters
+  ctx.fillStyle = "#56626e"; ctx.font = "500 12px IBM Plex Sans, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  for (let i = 0; i < 8; i++) { let p = proj(i - 3.5, -4.55, 0); ctx.fillText(FILES[i], p[0], p[1]); p = proj(-4.55, i - 3.5, 0); ctx.fillText(i + 1, p[0], p[1]); }
+}
+let raf = null;
+function kick() {
+  if (raf) return;
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const tick = () => {
+    let moving = false;
+    for (let k = 0; k < 64; k++) { const d = st.th[k] - st.h[k]; if (Math.abs(d) > 0.002) { st.h[k] += reduce ? d : d * 0.16; moving = true; } else st.h[k] = st.th[k]; }
+    draw(); raf = moving ? requestAnimationFrame(tick) : null;
+  };
+  raf = requestAnimationFrame(tick);
+}
+
+/* ---------------- interaction on the board ---------------- */
+function hit(mx, my) {
+  let best = null;
+  for (let s = 0; s < 64; s++) {
+    const [x, y] = sqXY(s), pts = [[x - .5, y - .5], [x + .5, y - .5], [x + .5, y + .5], [x - .5, y + .5]].map(p => proj(p[0], p[1], 0));
+    let inside = false;
+    for (let i = 0, j = 3; i < 4; j = i++) {
+      const [xi, yi] = pts[i], [xj, yj] = pts[j];
+      if ((yi > my) !== (yj > my) && mx < (xj - xi) * (my - yi) / (yj - yi) + xi) inside = !inside;
+    }
+    if (inside) best = s;
+  }
+  return best;
+}
+let drag = null;
+cv.onpointerdown = e => { drag = [e.clientX, e.clientY, st.yaw, st.pitch, false]; cv.setPointerCapture(e.pointerId); };
+cv.onpointermove = e => {
+  if (drag) {
+    if (Math.hypot(e.clientX - drag[0], e.clientY - drag[1]) > 4) drag[4] = true;
+    if (drag[4]) { st.yaw = drag[2] - (e.clientX - drag[0]) * 0.008; st.pitch = Math.max(0.35, Math.min(1.45, drag[3] + (e.clientY - drag[1]) * 0.006)); draw(); }
+    return;
+  }
+  const r = cv.getBoundingClientRect(), s = hit(e.clientX - r.left, e.clientY - r.top), tip = $("tip");
+  if (s == null || st.ch === "who") { tip.style.display = "none"; return; }
+  const v = st.h[s];
+  tip.textContent = s === st.listener ? `${sqName(s)} is listening` : `${sqName(s)}: ${v > 0.05 ? "listen more" : v < -0.05 ? "listen less" : "neutral"}`;
+  tip.style.display = "block"; tip.style.left = e.clientX + 14 + "px"; tip.style.top = e.clientY + 10 + "px";
+};
+cv.onpointerleave = () => { $("tip").style.display = "none"; };
+cv.onpointerup = e => {
+  const wasDrag = drag && drag[4]; drag = null;
+  if (wasDrag) return;
+  const r = cv.getBoundingClientRect(), s = hit(e.clientX - r.left, e.clientY - r.top);
+  if (s == null) return;
+  if (st.ch === "who") { if (s === st.listener) return; st.guesses.has(s) ? st.guesses.delete(s) : st.guesses.add(s); draw(); readout(); }
+  else { st.listener = s; retarget(); }
+};
+
+/* ---------------- HUD ---------------- */
+function legend() {
+  const L = $("legend");
+  if (st.ch === "who") L.innerHTML = `<span><i style="background:transparent;border:2px solid #18222e"></i>Listening square</span><span><i style="background:transparent;border:2px solid #8a5a00;border-radius:50%"></i>Your picks</span>`;
+  else if (st.ch === "off") L.innerHTML = `<span>GAB removed: no maps, no bias</span>`;
+  else L.innerHTML = `<span><i style="background:transparent;border:2px solid #18222e"></i>Listening square (click any square)</span><span><i style="background:var(--amber)"></i>Listen more</span><span><i style="background:var(--blue)"></i>Listen less</span>`;
+}
+function modelName() { return st.model === "2m" ? "2M (board reader alive)" : "180M (trained overnight)"; }
+function readout() {
+  const R = $("readout"); let h = "";
+  const lab = (a, b) => `<div><span class="lbl">${a}</span>${b}</div>`;
+  if (st.ch === "who") {
+    h += lab("Listening", `knight on ${sqName(st.listener)}`);
+    h += lab("Your picks", st.guesses.size ? [...st.guesses].map(sqName).sort().join(", ") : "none yet");
+    if (st.checked) {
+      const ans = new Set(knightTargets(st.listener)), right = [...st.guesses].filter(s => ans.has(s)).length;
+      h += lab("Result", `${right} of ${ans.size} knight squares, ${st.guesses.size - right} other${st.guesses.size - right === 1 ? "" : "s"}`);
+    }
+  } else if (st.ch === "maps") {
+    const l = D.models["180m"].labels[st.tpl];
+    h += lab("Showing", `map ${st.tpl + 1} of 16`);
+    h += lab("Looks like", st.named ? (l.name ? `${NAME[l.name]} <span style="color:var(--ink-3)">(match ${Math.abs(l.corr).toFixed(2)})</span>` : "no simple name") : "?");
+    h += lab("Listening", sqName(st.listener));
+  } else if (st.ch === "mix") {
+    h += lab("Recipe", st.useReal ? `layer ${SL + 1}, head ${SH + 1}, 180M model` : "yours");
+    h += lab("Listening", sqName(st.listener));
+  } else if (st.ch === "off") {
+    h += lab("Model", modelName()); h += lab("GAB", "removed");
+  } else {
+    h += lab("Model", modelName());
+    h += lab("Position", D.positions[st.pos].name);
+    h += lab("Recipe", st.ch === "freeze" ? "locked to the average" : `layer ${SL + 1}, head ${SH + 1}`);
+    if (st.ch !== "freeze") {
+      const m = D.models[st.model], w = m.mix[st.pos][SL][SH], avg = m.mean_mix[SL][SH];
+      const d = Math.hypot(...w.map((v, i) => v - avg[i])) / Math.hypot(...avg);
+      h += lab("Vs. average board", `${(d * 100).toFixed(0)}% different`);
+    }
+  }
+  R.innerHTML = h;
+}
+function bars() {
+  const B = $("mixbars");
+  if (!B.children.length) for (let t = 0; t < 16; t++) { const d = document.createElement("div"); d.className = "mb"; d.dataset.t = t; d.innerHTML = "<span></span>"; B.appendChild(d); }
+  let w = recipe(), mx = 1e-6;
+  if (st.ch === "freeze") w = D.models[st.model].mean_mix[SL][SH];
+  if (!w) return;
+  if (["reader", "collapse", "why", "feynman", "freeze"].includes(st.ch)) for (const p in D.positions) for (const v of D.models[st.model].mix[p][SL][SH]) mx = Math.max(mx, Math.abs(v));
+  else if (st.ch === "mix" && !st.useReal) mx = 1;
+  else for (const v of w) mx = Math.max(mx, Math.abs(v));
+  const labels = D.models["180m"].labels;
+  [...B.children].forEach((d, t) => {
+    const v = w[t] / mx, hpx = Math.abs(v) * 44, sp = d.firstChild;
+    d.className = "mb " + (v >= 0 ? "pos" : "neg") + (st.ch === "mix" ? " drag" : "");
+    sp.style.top = (v >= 0 ? 46 - hpx : 46) + "px"; sp.style.height = Math.max(1, hpx) + "px";
+    const l = labels[t];
+    d.title = `map ${t + 1}${l.name ? ": " + NAME[l.name] : ""}`;
+  });
+  $("mixcap").textContent = st.ch === "freeze" ? "the locked recipe: same for every position" : st.ch === "mix" ? (st.useReal ? "a real recipe" : "drag a bar up or down") : "the recipe for this position, 16 maps";
+}
+// dragging recipe bars in the mix chapter
+let barDrag = null;
+$("mixbars").onpointerdown = e => {
+  const d = e.target.closest(".mb"); if (!d || st.ch !== "mix") return;
+  if (st.useReal) { const r = D.models["180m"].mean_mix[SL][SH], m = Math.max(...r.map(Math.abs)); st.userMix = r.map(v => v / m); st.useReal = false; }
+  barDrag = d; $("mixbars").setPointerCapture(e.pointerId); setBar(e);
+};
+$("mixbars").onpointermove = e => { if (barDrag) setBar(e); };
+$("mixbars").onpointerup = () => { barDrag = null; };
+function setBar(e) {
+  const r = barDrag.getBoundingClientRect(), v = Math.max(-1, Math.min(1, (r.top + 46 - e.clientY) / 44));
+  st.userMix[+barDrag.dataset.t] = Math.abs(v) < 0.08 ? 0 : v; retarget();
+}
+$("realMix").onclick = () => { st.useReal = true; retarget(); };
+$("zeroMix").onclick = () => { st.useReal = false; st.userMix = Array(16).fill(0); retarget(); };
+$("checkBtn").onclick = () => { st.checked = true; $("whoReveal").classList.add("shown"); retarget(); };
+$("clearBtn").onclick = () => { st.guesses.clear(); st.checked = false; $("whoReveal").classList.remove("shown"); retarget(); };
+$("nameBtn").onclick = () => {
+  st.named = true; $("mapsReveal").classList.add("shown"); readout();
+  [...$("tgrid").children].forEach((b, t) => { const l = D.models["180m"].labels[t]; b.title = l.name ? NAME[l.name] : "no simple name"; });
+};
+
+/* ---------------- questions ---------------- */
+document.querySelectorAll(".choices").forEach(group => {
+  const q = group.dataset.q;
+  const pick = a => {
+    group.querySelectorAll(".choice").forEach(c => c.classList.toggle("picked", c.dataset.a === a));
+    const rv = $(q + "Reveal"); if (rv) rv.classList.add("shown");
+    store[q] = a; save();
+  };
+  group.querySelectorAll(".choice").forEach(c => c.onclick = () => pick(c.dataset.a));
+  if (store[q]) pick(store[q]);
+});
+$("saveMine").onclick = () => { store.mine = $("mine").value; save(); $("feynReveal").classList.add("shown"); };
+
+/* ---------------- chapters ---------------- */
+const CH = {
+  who: { model: "180m", listener: 6, view: [-0.08, 0.92, 1] },
+  maps: { model: "180m", listener: 27, view: [-0.08, 1.0, 1] },
+  mix: { model: "180m", listener: 27, view: [-0.08, 1.0, 1] },
+  reader: { model: "2m", view: [-0.08, 0.95, 1] },
+  collapse: { model: "180m", view: [-0.08, 0.95, 1] },
+  freeze: { model: "180m", view: [-0.08, 0.95, 1] },
+  off: { model: "180m", view: [-0.08, 1.0, 1] },
+  why: { model: "180m", view: [-0.08, 0.95, 1] },
+  feynman: { model: "180m", view: [-0.08, 0.95, 1] },
+};
+let camAnim = null;
+function setChapter(ch) {
+  if (ch === st.ch) return;
+  const prev = st.ch; st.ch = ch;
+  document.querySelectorAll(".chapter").forEach(s => s.classList.toggle("on", s.dataset.ch === ch));
+  document.querySelectorAll("[data-show]").forEach(el => el.classList.toggle("hidden", !el.dataset.show.split(" ").includes(ch)));
+  const c = CH[ch]; st.model = c.model;
+  if (c.listener != null && (ch === "who" || prev === "who" || prev == null)) st.listener = c.listener;
+  if (prev === "who" && ch !== "who") st.listener = 27;
+  if (ch === "who") st.listener = 6;
+  legend(); retarget();
+  const [ty, tp, tz] = c.view, [sy, sp, sz] = [st.yaw, st.pitch, st.zoom], t0 = performance.now();
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  cancelAnimationFrame(camAnim);
+  const anim = now => {
+    const t = reduce ? 1 : Math.min(1, (now - t0) / 700), e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+    st.yaw = sy + (ty - sy) * e; st.pitch = sp + (tp - sp) * e; st.zoom = sz + (tz - sz) * e; draw();
+    if (t < 1) camAnim = requestAnimationFrame(anim);
+  };
+  camAnim = requestAnimationFrame(anim);
+}
+
+/* ---------------- result tables and timeline ---------------- */
+function tables() {
+  const F = D.freeze, k2 = Object.keys(F).find(k => k.includes("abl_2m")), k1 = Object.keys(F).find(k => k.includes("180m"));
+  const pct = v => (v * 100).toFixed(2) + "%";
+  $("freezeTable").innerHTML = `<tr><th>Model</th><th>Normal</th><th>Recipes locked</th><th>Change</th></tr>` +
+    [["180M", k1], ["2M", k2]].map(([n, k]) => `<tr><td>${n}</td><td>${pct(F[k].normal.puzzles)}</td><td>${pct(F[k].frozen.puzzles)}</td><td>${((F[k].frozen.puzzles - F[k].normal.puzzles) * 100).toFixed(2)}</td></tr>`).join("");
+  $("offTable").innerHTML = `<tr><th>Model</th><th>Normal</th><th>Recipes locked</th><th>GAB removed</th></tr>` +
+    [["180M", k1], ["2M", k2]].map(([n, k]) => `<tr><td>${n}</td><td>${pct(F[k].normal.puzzles)}</td><td>${pct(F[k].frozen.puzzles)}</td><td>${pct(F[k].off.puzzles)}</td></tr>`).join("");
+}
+function timeline() {
+  // how much the recipe changes between boards, averaged over layers 2-8
+  const avg = v => v.slice(1).reduce((a, b) => a + b, 0) / 7;
+  const pts = [{ x: 2e6, y: avg(D.models["2m"].variation), sep: true }, ...D.timeline.map(t => ({ x: t.positions, y: avg(t.variation) }))];
+  const w = 400, h = 204, l = 44, r = 12, t = 30, b = 44;
+  const X = v => l + (Math.log10(v) - Math.log10(1.5e6)) / (Math.log10(2.2e8) - Math.log10(1.5e6)) * (w - l - r);
+  const ymax = 0.55, Y = v => t + (1 - v / ymax) * (h - t - b);
+  let s = `<svg class="chart" viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="Recipe change between boards falls from 0.51 at 2M positions to about 0.01 by 180M">`;
+  s += `<text x="0" y="13" style="font-weight:500;fill:var(--ink)">How much the recipe changes between boards</text>`;
+  for (const g of [0, 0.25, 0.5]) s += `<line x1="${l}" x2="${w - r}" y1="${Y(g)}" y2="${Y(g)}" stroke="#dde3e4"/><text x="${l - 8}" y="${Y(g) + 4}" text-anchor="end">${g}</text>`;
+  for (const [v, n] of [[2e6, "2M"], [1e7, "10M"], [3e7, "30M"], [1e8, "100M"], [1.8e8, "180M"]]) s += `<text x="${X(v)}" y="${h - 24}" text-anchor="middle">${n}</text>`;
+  s += `<text x="${(l + w - r) / 2}" y="${h - 4}" text-anchor="middle">positions trained (log scale)</text>`;
+  const run = pts.filter(p => !p.sep);
+  s += `<path d="${run.map((p, i) => (i ? "L" : "M") + X(p.x) + " " + Y(p.y)).join(" ")}" fill="none" stroke="#18222e" stroke-width="2"/>`;
+  s += `<path d="M${X(pts[0].x)} ${Y(pts[0].y)} L${X(run[0].x)} ${Y(run[0].y)}" fill="none" stroke="#8a959f" stroke-width="1.5" stroke-dasharray="4 4"/>`;
+  for (const p of pts) s += `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="${p.sep ? 5 : 4}" fill="${p.sep ? "var(--paper)" : "#18222e"}" stroke="#18222e" stroke-width="2"><title>${(p.x / 1e6).toFixed(0)}M positions: ${p.y.toFixed(3)}${p.sep ? " (separate 2M run)" : ""}</title></circle>`;
+  s += `<text x="${X(2e6) + 9}" y="${Y(pts[0].y) + 4}">2M run</text>`;
+  s += `</svg><p class="small" style="margin-top:4px">Hollow dot: the separate 2M run. Solid line: checkpoints saved during the overnight run, starting at 30M.</p>`;
+  $("timeline").innerHTML = s;
+}
+
+/* ---------------- start ---------------- */
+fetch("../lesson-data/gab.json").then(r => r.json()).then(d => {
+  D = d; SL = d.showcase.layer; SH = d.showcase.head;
+  const g = $("tgrid");
+  for (let t = 0; t < 16; t++) { const b = document.createElement("button"); b.className = "btn" + (t === st.tpl ? " on" : ""); b.textContent = t + 1; b.onclick = () => { st.tpl = t; [...g.children].forEach((x, i) => x.classList.toggle("on", i === t)); retarget(); }; g.appendChild(b); }
+  const P = $("posBtns");
+  for (const k in d.positions) { const b = document.createElement("button"); b.className = "btn" + (k === st.pos ? " on" : ""); b.textContent = d.positions[k].name; b.onclick = () => { st.pos = k; [...P.children].forEach(x => x.classList.toggle("on", x === b)); retarget(); }; P.appendChild(b); }
+  if (store.mine) $("mine").value = store.mine;
+  tables(); timeline();
+  const obs = new IntersectionObserver(entries => {
+    const vis = entries.filter(e => e.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+    if (vis) setChapter(vis.target.dataset.ch);
+  }, { rootMargin: "-35% 0px -45% 0px", threshold: [0, 0.25, 0.5] });
+  document.querySelectorAll(".chapter").forEach(s => obs.observe(s));
+  setChapter("who");
+  resize();
+  document.fonts.ready.then(draw);
+});
+window.addEventListener("resize", resize);
+</script>
+</body>
+</html>
