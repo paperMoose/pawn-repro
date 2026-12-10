@@ -20,6 +20,7 @@ ap.add_argument("ckpt")
 ap.add_argument("--elo", type=int, default=2000)
 ap.add_argument("--games", type=int, default=10)
 ap.add_argument("--movetime", type=float, default=0.1)
+ap.add_argument("--tag", default="")
 a = ap.parse_args()
 
 eng = Engine(M.load(a.ckpt))
@@ -53,4 +54,4 @@ for g in range(a.games):
     print(f"game {g}: pawn {'white' if pawn_white else 'black'} {res} ({len(plies)} plies)", flush=True)
 sf.quit()
 print(f"elo {a.elo}: pawn scored {score}/{a.games}")
-json.dump({"elo": a.elo, "ckpt": a.ckpt, "games": games}, open(f"site-clip/games_{a.elo}.json", "w"))
+json.dump({"elo": a.elo, "ckpt": a.ckpt, "games": games}, open(f"site-clip/games_{a.elo}{a.tag}.json", "w"))
