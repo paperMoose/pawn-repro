@@ -229,3 +229,16 @@ All 10,000 puzzles, same protocol as everywhere else (results in `runs/search_<m
 - **Wider barely helps at depth 1** (k=5 and k=10 tie): the right move is almost always in the top 5. Going deeper is what pays.
 - **The value head is good enough to search with.** It was trained as a side task, and it still picks out the better of Pawn's candidates often enough to add 8.5 points.
 - The 1M model with depth-2 search (82.8%) gets close to DeepMind's 9M searchless model (85.5%). That comparison is no longer like for like: Pawn is now searching.
+
+## 9. One attention head instead of four
+
+Branch `exp-one-head`, `exp_heads.sh`. Same 20M positions, schedule and seed as the baseline; only `heads` changes from 4 to 1, so the single listener gets all 96 numbers instead of four listeners getting 24 each.
+
+| Run | Heads | Parameters | Val move loss | Puzzles |
+|---|---|---|---|---|
+| gabopt_20m_muon_s0 | 4 | 946K | 1.755 | 68.0% |
+| sweep_heads_1 | 1 | 935K | 1.832 | 61.7% |
+
+- One head costs 0.077 val loss and 6.3 puzzle points, more than removing GAB entirely (4.3 points). The parameter count barely changes (only GAB's per-head recipe shrinks), so this is about how the same numbers are organised: four listeners that can each follow a different thread beat one listener with a bigger list.
+- The losses are on harder puzzles: 1600-1999 drops to 44% (baseline about 60%), 2000-2399 to 22%.
+- It took 3.4h instead of about 0.6h. Part of that is other work on the machine; part may be that one 96-wide head is slower on MLX's fused attention. Not checked.
