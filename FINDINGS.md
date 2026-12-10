@@ -240,5 +240,5 @@ Branch `exp-one-head`, `exp_heads.sh`. Same 20M positions, schedule and seed as 
 | sweep_heads_1 | 1 | 935K | 1.832 | 61.7% |
 
 - One head costs 0.077 val loss and 6.3 puzzle points, more than removing GAB entirely (4.3 points). The parameter count barely changes (only GAB's per-head recipe shrinks), so this is about how the same numbers are organised: four listeners that can each follow a different thread beat one listener with a bigger list.
-- The losses are on harder puzzles: 1600-1999 drops to 44% (baseline about 60%), 2000-2399 to 22%.
+- The losses are on harder puzzles: 1600-1999 drops from 55% to 44%, and 2000-2399 from 29% to 22%.
 - It took 3.4h instead of about 0.6h. Part of that is other work on the machine; part may be that one 96-wide head is slower on MLX's fused attention. Not checked.
