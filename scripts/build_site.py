@@ -112,7 +112,9 @@ def index_html(arch):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=os.path.join(ROOT, "site"))
-    out = os.path.abspath(ap.parse_args().out)
+    ap.add_argument("--no-audio", action="store_true", help="leave out the recorded narration and hide the Voice button")
+    args = ap.parse_args()
+    out = os.path.abspath(args.out)
     if os.path.exists(out):
         shutil.rmtree(out)
     os.makedirs(os.path.join(out, "lessons"))
@@ -120,6 +122,8 @@ def main():
     for src, dst in PAGES.items():
         with open(os.path.join(ROOT, src)) as f:
             page = rewrite(f.read(), dst)
+        if args.no_audio and src == "tour.html":
+            page = page.replace("</head>", "<style>#bVoice, #narrNote { display: none !important; }</style></head>", 1)
         with open(os.path.join(out, dst), "w") as f:
             f.write(page)
 
@@ -128,16 +132,20 @@ def main():
         shutil.copy(os.path.join(ROOT, "lab", src), os.path.join(out, "lesson-data", name))
 
     shutil.copytree(os.path.join(ROOT, "static", "pieces"), os.path.join(out, "static", "pieces"))
-    audio = os.path.join(ROOT, "static", "tour-audio")
-    os.makedirs(os.path.join(out, "static", "tour-audio"))
-    manifest = json.load(open(os.path.join(audio, "manifest.json")))
-    for name in ["manifest.json"] + [l["file"] for l in manifest["lines"] if l.get("file")]:
-        shutil.copy(os.path.join(audio, name), os.path.join(out, "static", "tour-audio", name))
+    if not args.no_audio:
+        audio = os.path.join(ROOT, "static", "tour-audio")
+        os.makedirs(os.path.join(out, "static", "tour-audio"))
+        manifest = json.load(open(os.path.join(audio, "manifest.json")))
+        for name in ["manifest.json"] + [l["file"] for l in manifest["lines"] if l.get("file")]:
+            shutil.copy(os.path.join(audio, name), os.path.join(out, "static", "tour-audio", name))
 
     with open(os.path.join(ROOT, "lab", "arch-lesson.json")) as f:
         arch = json.load(f)
     with open(os.path.join(out, "index.html"), "w") as f:
-        f.write(index_html(arch))
+        page = index_html(arch)
+        if args.no_audio:
+            page = page.replace("(18 min)", "(16 min)").replace('      <li>Narration voice by <a href="https://elevenlabs.io">ElevenLabs</a></li>\n', "")
+        f.write(page)
     open(os.path.join(out, ".nojekyll"), "w").close()
 
     total = sum(os.path.getsize(os.path.join(d, n)) for d, _, ns in os.walk(out) for n in ns)
